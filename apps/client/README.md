@@ -12,7 +12,7 @@ replace only the unchanged selected text after explicit confirmation.
 
 Native integration endpoints also use unwrapped same-origin JSON:
 
-- `GET /integrations/health` reports `googleConfigured` and `googleOnly` (default off); `/integrations/google/login` starts Google sign-in. `POST /api/workspace/public` reports effective `enforceSso`; when Google-only is enabled, password sign-in, recovery and alternative signup forms are unavailable.
+- `GET /integrations/health` reports `googleConfigured`, `googleOnly` and `googleSignup` (default off); `/integrations/google/login` starts Google sign-in and `?signup=1` requests access. `POST /api/workspace/public` reports effective `enforceSso`; when Google-only is enabled, password sign-in, recovery and alternative signup forms are unavailable. Owner-only `GET /integrations/google/requests` returns `{items}`; `POST /integrations/google/requests/:id/approve` and `/reject` take `{}` and return `{ok:true}`.
 - `GET/POST /integrations/workspace-options` reads or updates one boolean (`personal` or `templates`) and reports `canManage`.
 - `GET/POST /integrations/personal-space` returns `space`, optional `suggestedName` and `enabled`; creation accepts `{name}`.
 - `/integrations/template-data` supports list/create, `/{id}` read/update/delete, and `/{id}/use` to create a page. Lists return `{items,spaces,enabled}`.

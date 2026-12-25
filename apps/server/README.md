@@ -77,6 +77,16 @@ password reset/verification and password changes are disabled. Existing native
 sessions, session logout, API keys and MCP are unaffected. The effective SSO
 policy is reported to clients without changing the stored workspace policy.
 
+To enable Google signup requests for other users, also set
+`COMMUNITY_GOOGLE_SIGNUP=true`; it has no effect unless Google-only login is
+enabled. The login UI can start signup through
+`/integrations/google/login?signup=1`. The configured verified owner continues
+to use the existing owner login; other accounts need a verified Google email and
+stable Google subject, and must be approved or invited before a native session
+is issued. Pending signup redirects to `/login?google=pending` without setting
+an auth cookie. `/integrations/health` reports the effective `googleSignup`
+setting.
+
 ## Installation
 
 ```bash

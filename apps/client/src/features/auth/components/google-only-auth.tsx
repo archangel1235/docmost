@@ -23,11 +23,13 @@ export function AuthAvailability({ onRetry }: { onRetry?: () => void }) {
 
 export function GoogleOnlyAuthGate({
   children,
+  allowInvitation = false,
 }: {
   children: React.ReactNode;
+  allowInvitation?: boolean;
 }) {
   const { googleOnly, workspace, unavailable } = useGoogleOnlyAuth();
-  if (googleOnly) return <Navigate to="/login" replace />;
+  if (googleOnly && !allowInvitation) return <Navigate to="/login" replace />;
   if (workspace.isPending || workspace.isLoading)
     return (
       <AuthLayout>

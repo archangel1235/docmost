@@ -14,7 +14,11 @@ export function useGoogleOnlyAuth() {
     passwordAllowed,
     workspace,
     health,
-    notFound: workspace.isError && status === 404 && !googleOnly,
+    notFound:
+      workspace.isError &&
+      status === 404 &&
+      !googleOnly &&
+      health.data?.googleSignup !== true,
     unavailable: workspace.isError && status !== 404 && !googleOnly,
   };
 }

@@ -12,10 +12,11 @@ import {
   Anchor,
   Group,
   Loader,
+  Alert,
 } from "@mantine/core";
 import classes from "./auth.module.css";
 import { useRedirectIfAuthenticated } from "@/features/auth/hooks/use-redirect-if-authenticated.ts";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import APP_ROUTE from "@/lib/app-route.ts";
 import { useTranslation } from "react-i18next";
 import { GoogleSignIn } from "@/features/community/google-sign-in";
@@ -38,6 +39,9 @@ export function LoginForm() {
   const { signIn, isLoading } = useAuth();
   useRedirectIfAuthenticated();
   const { googleOnly, passwordAllowed, workspace, health, notFound, unavailable } = useGoogleOnlyAuth();
+  const [searchParams] = useSearchParams();
+  const googleState = searchParams.get("google");
+  const signupCallback = googleState === "pending" || googleState === "signup-required";
 
   const form = useForm<FormValues>({
     validate: zod4Resolver(formSchema),
@@ -70,19 +74,33 @@ export function LoginForm() {
             {t("Login")}
           </Title>
 
+          {googleState === "pending" && (
+            <Alert color="yellow" title="Access is not available yet" mb="md">
+              Your Google access request is pending owner approval. You can sign
+              in with Google after approval.
+            </Alert>
+          )}
+          {googleState === "signup-required" && (
+            <Alert color="yellow" title="Google signup is required" mb="md">
+              Use Sign up with Google to request access. Matching invited users
+              can join directly; otherwise, the workspace owner must approve
+              your request. If signup is unavailable, contact the workspace owner.
+            </Alert>
+          )}
+
           {(((workspace.isPending || workspace.isLoading) && !googleOnly) || (notFound && (health.isPending || health.isLoading))) && (
             <Loader size="sm" aria-label="Loading sign-in options" />
           )}
 
           {(googleOnly || (!workspace.isPending && !workspace.isLoading)) && (
-            <GoogleSignIn googleOnly={googleOnly} showDivider={passwordAllowed} />
+            <GoogleSignIn googleOnly={googleOnly} showDivider={passwordAllowed && !signupCallback} />
           )}
 
           {unavailable && (
             <AuthAvailability onRetry={() => void workspace.refetch()} />
           )}
 
-          {passwordAllowed && (
+          {passwordAllowed && !signupCallback && (
             <>
               <form onSubmit={form.onSubmit(onSubmit, handleValidationFailure)}>
                 <TextInput

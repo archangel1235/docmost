@@ -10,6 +10,7 @@ import {
   PasswordInput,
   Box,
   Stack,
+  Text,
 } from "@mantine/core";
 import { zod4Resolver } from "mantine-form-zod-resolver";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -20,6 +21,8 @@ import { useRedirectIfAuthenticated } from "@/features/auth/hooks/use-redirect-i
 import { useTranslation } from "react-i18next";
 import { NoopComponent as SsoLogin } from "@/features/community/compat";
 import { AuthLayout } from "./auth-layout.tsx";
+import { GoogleSignIn } from "@/features/community/google-sign-in";
+import { useGoogleOnlyAuth } from "../hooks/use-google-only-auth";
 
 const formSchema = z.object({
   name: z.string().trim().min(1),
@@ -38,6 +41,9 @@ export function InviteSignUpForm() {
   );
   const { invitationSignup, isLoading } = useAuth();
   useRedirectIfAuthenticated();
+  const { googleOnly, health } = useGoogleOnlyAuth();
+  const googleSignup = health.data?.googleSignup === true;
+  const googleInvitation = googleOnly || googleSignup || invitation?.enforceSso === true;
 
   const form = useForm<FormValues>({
     validate: zod4Resolver(formSchema),
@@ -74,9 +80,16 @@ export function InviteSignUpForm() {
           {t("Join the workspace")}
         </Title>
 
-        <SsoLogin />
+        {googleInvitation ? (
+          <Stack gap="md">
+            <Text size="sm" ta="center">
+              Sign in with the Google email that matches this invitation: {invitation.email}.
+            </Text>
+            <GoogleSignIn googleOnly={googleOnly || invitation.enforceSso} showDivider={false} />
+          </Stack>
+        ) : <SsoLogin />}
 
-        {!invitation.enforceSso && (
+        {!googleInvitation && (
           <Stack align="stretch" justify="center" gap="xl">
             <form onSubmit={form.onSubmit(onSubmit)}>
               <TextInput

@@ -20,6 +20,8 @@ import useUserRole from "@/hooks/use-user-role";
 import {
   createApiKey,
   getApiKeys,
+  getGoogleAccessRequests,
+  decideGoogleAccessRequest,
   integrationError,
   revokeApiKey,
 } from "./integration-service";
@@ -113,18 +115,36 @@ function SecuritySettings() {
       <Text>
         {health.data?.googleOnly
           ? "Google-only sign-in is enabled for this workspace. Password sign-in and recovery are unavailable."
-          : health.data?.googleConfigured
-            ? "Google single sign-on is configured for the Docmost owner. Other users continue to use native sign-in."
-            : "Google single sign-on is optional for the Docmost owner when configured. Other users continue to use native sign-in."}
+          : health.data?.googleSignup
+            ? "Google sign-in is available to workspace members. New users can request access with Google."
+            : health.data?.googleConfigured
+              ? "Google single sign-on is configured for the Docmost owner. Other users continue to use native sign-in."
+              : "Google single sign-on is optional for the Docmost owner when configured. Other users continue to use native sign-in."}
       </Text>
+      {health.data?.googleSignup && (
+        <Text size="sm" c="dimmed">
+          Matching invited users can join directly. Other new users require
+          owner approval.
+        </Text>
+      )}
       {health.isPending ? (
         <Loader size="sm" />
       ) : health.isError ? (
         <Alert color="red">{integrationError(health.error)}</Alert>
       ) : health.data?.googleConfigured ? (
-        <Button component="a" href="/integrations/google/login" variant="default">Continue with Google</Button>
+        <Button
+          component="a"
+          href="/integrations/google/login"
+          variant="default"
+        >
+          Continue with Google
+        </Button>
       ) : (
-        <Alert color="yellow">{health.data?.googleOnly ? "Google-only sign-in is enabled, but Google SSO is not configured. Password sign-in is unavailable." : "Google SSO is not configured."}</Alert>
+        <Alert color="yellow">
+          {health.data?.googleOnly
+            ? "Google-only sign-in is enabled, but Google SSO is not configured. Password sign-in is unavailable."
+            : "Google SSO is not configured."}
+        </Alert>
       )}
       <Text fw={500}>Authorized redirect URI</Text>
       <Text c="dimmed" size="sm">
@@ -133,8 +153,111 @@ function SecuritySettings() {
       <Endpoint
         value={`${window.location.origin}/integrations/google/callback`}
       />
+      {health.data?.googleSignup && <GoogleAccessRequests />}
     </Stack>
   );
+}
+
+function GoogleAccessRequests() {
+  const requests = useQuery({
+    queryKey: ["community-google-access-requests"],
+    queryFn: getGoogleAccessRequests,
+    retry: false,
+  });
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const decide = async (id: string, decision: "approve" | "reject") => {
+    setBusy(id);
+    setError("");
+    try {
+      await decideGoogleAccessRequest(id, decision);
+      await requests.refetch();
+    } catch (err) {
+      setError(integrationError(err));
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <Stack gap="sm">
+      <Title order={3}>Google access requests</Title>
+      <Alert color="yellow">
+        Approving a request gives ordinary member access through the workspace’s
+        default group.
+      </Alert>
+      {error && <Alert color="red">{error}</Alert>}
+      {requests.isPending ? (
+        <Loader size="sm" aria-label="Loading Google access requests" />
+      ) : requests.isError ? (
+        <Alert color="red">
+          <Group justify="space-between">
+            <Text>{integrationError(requests.error)}</Text>
+            <Button
+              size="xs"
+              variant="light"
+              onClick={() => void requests.refetch()}
+            >
+              Retry
+            </Button>
+          </Group>
+        </Alert>
+      ) : (
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Name</Table.Th>
+              <Table.Th>Email</Table.Th>
+              <Table.Th>Requested</Table.Th>
+              <Table.Th>Actions</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {requests.data?.items.length ? (
+              requests.data.items.map((item) => (
+                <Table.Tr key={item.id}>
+                  <Table.Td>{item.name || "—"}</Table.Td>
+                  <Table.Td>{item.email}</Table.Td>
+                  <Table.Td>{formatRequestDate(item.createdAt)}</Table.Td>
+                  <Table.Td>
+                    <Group gap="xs">
+                      <Button
+                        size="xs"
+                        loading={busy === item.id}
+                        disabled={!!busy}
+                        onClick={() => void decide(item.id, "approve")}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="subtle"
+                        color="red"
+                        disabled={!!busy}
+                        onClick={() => void decide(item.id, "reject")}
+                      >
+                        Reject
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))
+            ) : (
+              <Table.Tr>
+                <Table.Td colSpan={4}>
+                  No pending Google access requests.
+                </Table.Td>
+              </Table.Tr>
+            )}
+          </Table.Tbody>
+        </Table>
+      )}
+    </Stack>
+  );
+}
+
+function formatRequestDate(value: string | number) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
 
 function KeysSettings() {

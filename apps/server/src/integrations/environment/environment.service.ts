@@ -225,6 +225,13 @@ export class EnvironmentService {
       .toLowerCase() === 'true';
   }
 
+  isCommunityGoogleSignup(): boolean {
+    return this.isCommunityGoogleOnly() &&
+      String(this.getConfigValue('COMMUNITY_GOOGLE_SIGNUP', 'false'))
+        .trim()
+        .toLowerCase() === 'true';
+  }
+
   isSelfHosted(): boolean {
     return !this.isCloud();
   }

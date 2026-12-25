@@ -135,12 +135,29 @@ export class AuthService {
       );
     }
 
+    return this.createGoogleSession(user, workspace);
+  }
+
+  async loginWithGoogleUser(enrolledUser: User, workspace: Workspace) {
+    if (workspace.deletedAt) {
+      throw new ForbiddenException('This workspace is unavailable');
+    }
+
+    const user = enrolledUser?.id && enrolledUser.workspaceId === workspace.id
+      ? await this.userRepo.findById(enrolledUser.id, workspace.id, { includeUserMfa: true })
+      : undefined;
+    if (!user || user.workspaceId !== workspace.id || user.role === UserRole.OWNER || isUserDisabled(user)) {
+      throw new ForbiddenException('This Google account is not linked to this Docmost user');
+    }
+
+    return this.createGoogleSession(user, workspace);
+  }
+
+  private async createGoogleSession(user: User, workspace: Workspace): Promise<string> {
     if (workspace.enforceMfa || user['mfa']?.isEnabled) {
       throw new ForbiddenException('MFA is unavailable; Google login is disabled');
     }
 
-    // Google is itself an SSO method. An SSO-enforced workspace must not
-    // fall back to password login, but may use this explicitly configured method.
     user.lastLoginAt = new Date();
     await this.userRepo.updateLastLogin(user.id, workspace.id);
 

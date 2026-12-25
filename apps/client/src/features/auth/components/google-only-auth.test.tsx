@@ -14,6 +14,7 @@ import { LoginForm } from "./login-form";
 import { GoogleOnlyAuthGate } from "./google-only-auth";
 import AccountSettings from "@/pages/settings/account/account-settings";
 import { IntegrationSettings } from "@/features/community/integration-settings";
+import { InviteSignUpForm } from "./invite-sign-up-form";
 
 const state = vi.hoisted(() => ({
   workspace: {
@@ -32,16 +33,25 @@ const state = vi.hoisted(() => ({
     error: undefined as any,
     refetch: vi.fn(),
   },
+  invitation: {
+    data: undefined as any,
+    isError: false,
+  },
 }));
 
 vi.mock("@/features/workspace/queries/workspace-query", () => ({
   useWorkspacePublicDataQuery: () => state.workspace,
+  useGetInvitationQuery: () => state.invitation,
 }));
 vi.mock("@/features/community/use-integrations", () => ({
   useIntegrationHealth: () => state.health,
 }));
 vi.mock("@/features/auth/hooks/use-auth", () => ({
-  default: () => ({ signIn: vi.fn(), isLoading: false }),
+  default: () => ({
+    signIn: vi.fn(),
+    invitationSignup: vi.fn(),
+    isLoading: false,
+  }),
 }));
 vi.mock("@/features/auth/hooks/use-redirect-if-authenticated.ts", () => ({
   useRedirectIfAuthenticated: () => {},
@@ -107,6 +117,7 @@ beforeEach(() => {
     isError: false,
     error: undefined,
   });
+  Object.assign(state.invitation, { data: undefined, isError: false });
 });
 afterEach(cleanup);
 
@@ -122,8 +133,17 @@ function workspace(enforceSso: boolean) {
   state.workspace.data = { enforceSso };
 }
 
-function health(googleConfigured: boolean, googleOnly = false) {
-  state.health.data = { status: "ok", googleConfigured, googleOnly };
+function health(
+  googleConfigured: boolean,
+  googleOnly = false,
+  googleSignup = false,
+) {
+  state.health.data = {
+    status: "ok",
+    googleConfigured,
+    googleOnly,
+    googleSignup,
+  };
 }
 
 function expectNoPassword() {
@@ -231,6 +251,116 @@ describe("Google-only authentication", () => {
     ).toBeNull();
     expect(screen.queryByText("or")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign In" })).toBeTruthy();
+  });
+
+  it("shows explicit signup and approval information when enabled", () => {
+    workspace(true);
+    health(true, true, true);
+    mount(<LoginForm />);
+    expect(
+      screen
+        .getByRole("link", { name: "Continue with Google" })
+        .getAttribute("href"),
+    ).toBe("/integrations/google/login");
+    expect(
+      screen
+        .getByRole("link", { name: "Sign up with Google" })
+        .getAttribute("href"),
+    ).toBe("/integrations/google/login?signup=1");
+    expect(
+      screen.getByText(/Matching invited users can join directly/),
+    ).toBeTruthy();
+    expectNoPassword();
+  });
+
+  it("shows no access yet and sign-in after approval on the pending callback", () => {
+    workspace(true);
+    health(true, true, true);
+    mount(<LoginForm />, "/login?google=pending");
+    expect(screen.getByText("Access is not available yet")).toBeTruthy();
+    expect(screen.getByText(/sign in with Google after approval/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Continue with Google" }),
+    ).toBeTruthy();
+    expectNoPassword();
+  });
+
+  it("explains signup-required callbacks and preserves explicit signup", () => {
+    workspace(true);
+    health(true, true, true);
+    mount(<LoginForm />, "/login?google=signup-required");
+    expect(screen.getByText("Google signup is required")).toBeTruthy();
+    expect(
+      screen.getByText(/Use Sign up with Google to request access/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Sign up with Google" }),
+    ).toBeTruthy();
+    expectNoPassword();
+  });
+
+  it("keeps signup hidden when disabled", () => {
+    workspace(false);
+    health(true);
+    mount(<LoginForm />);
+    expect(
+      screen.queryByRole("link", { name: "Sign up with Google" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeTruthy();
+  });
+
+  it("allows an invitation to use matching Google email without passwords", () => {
+    workspace(true);
+    health(true, true, true);
+    state.invitation.data = {
+      id: "invite-1",
+      email: "invited@example.com",
+      enforceSso: false,
+    };
+    mount(
+      <Routes>
+        <Route
+          path="/invites/:invitationId"
+          element={
+            <GoogleOnlyAuthGate allowInvitation>
+              <InviteSignUpForm />
+            </GoogleOnlyAuthGate>
+          }
+        />
+      </Routes>,
+      "/invites/invite-1?token=test",
+    );
+    expect(
+      screen.getByText(
+        /Sign in with the Google email that matches this invitation: invited@example.com/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Continue with Google" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Sign up with Google" }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign Up" })).toBeNull();
+  });
+
+  it("preserves invitation password signup when Google signup is disabled", () => {
+    workspace(false);
+    health(false);
+    state.invitation.data = {
+      id: "invite-1",
+      email: "invited@example.com",
+      enforceSso: false,
+    };
+    mount(
+      <Routes>
+        <Route path="/invites/:invitationId" element={<InviteSignUpForm />} />
+      </Routes>,
+      "/invites/invite-1",
+    );
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign Up" })).toBeTruthy();
   });
 
   it.each([

@@ -35,6 +35,7 @@ export class CommunityGoogleController {
       status: 'ok',
       googleConfigured: this.google.isConfigured(),
       googleOnly: this.environment.isCommunityGoogleOnly?.() === true,
+      googleSignup: this.environment.isCommunityGoogleSignup?.() === true,
     };
   }
 
@@ -44,9 +45,12 @@ export class CommunityGoogleController {
     @Req() req: FastifyRequest,
     @Res() res: FastifyReply,
     @AuthWorkspace() workspace: Workspace,
+    @Query() query: Record<string, unknown>,
   ) {
     this.requireHttps(req);
-    const { state, location } = await this.google.start(workspace, this.callbackUrl());
+    const { state, location } = await this.google.start(
+      workspace, this.callbackUrl(), query.signup === '1',
+    );
     res.header('Cache-Control', 'no-store');
     res.header('Referrer-Policy', 'no-referrer');
     res.setCookie(COMMUNITY_GOOGLE_FLOW_COOKIE, state, {
@@ -69,7 +73,7 @@ export class CommunityGoogleController {
   ) {
     this.requireHttps(req);
     const browserState = req.cookies?.[COMMUNITY_GOOGLE_FLOW_COOKIE];
-    let token: string;
+    let token: string | null;
     try {
       res.header('Cache-Control', 'no-store');
       res.header('Referrer-Policy', 'no-referrer');
@@ -84,15 +88,16 @@ export class CommunityGoogleController {
         res.clearCookie(COMMUNITY_GOOGLE_FLOW_COOKIE, { path: '/' });
       }
     }
-    if (token) {
-      res.setCookie('authToken', token, {
-        path: '/',
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: this.environment.isHttps(),
-        expires: this.environment.getCookieExpiresIn(),
-      });
+    if (token === null) {
+      return res.redirect('/login?google=pending', 302);
     }
+    res.setCookie('authToken', token, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: this.environment.isHttps(),
+      expires: this.environment.getCookieExpiresIn(),
+    });
     return res.redirect('/', 302);
   }
 

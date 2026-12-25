@@ -168,6 +168,37 @@ describe('AuthService', () => {
     expect(sessions.createSessionAndToken).not.toHaveBeenCalled();
   });
 
+  it('issues a native session for an enrolled non-owner after reloading MFA and account state', async () => {
+    user.role = UserRole.MEMBER;
+    users.findById.mockResolvedValueOnce(user);
+    await expect(service.loginWithGoogleUser({ id: user.id, workspaceId: workspace.id } as User, workspace))
+      .resolves.toBe('native-token');
+    expect(users.findById).toHaveBeenCalledWith(user.id, workspace.id, { includeUserMfa: true });
+    expect(sessions.createSessionAndToken).toHaveBeenCalledWith(user);
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ metadata: { source: 'google' } }));
+  });
+
+  it('rejects enrolled users who are disabled, have MFA, are owners or belong to another workspace', async () => {
+    const enrolled = { id: user.id, workspaceId: workspace.id } as User;
+    for (const current of [
+      { ...user, role: UserRole.MEMBER, deactivatedAt: new Date() },
+      { ...user, role: UserRole.MEMBER, deletedAt: new Date() },
+      { ...user, role: UserRole.OWNER },
+      undefined,
+    ]) {
+      users.findById.mockResolvedValueOnce(current);
+      await expect(service.loginWithGoogleUser(enrolled, workspace)).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    users.findById.mockResolvedValueOnce({ ...user, role: UserRole.MEMBER, mfa: { isEnabled: true } });
+    await expect(service.loginWithGoogleUser(enrolled, workspace)).rejects.toThrow('MFA is unavailable');
+    await expect(service.loginWithGoogleUser({ ...enrolled, workspaceId: 'elsewhere' }, workspace))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.loginWithGoogleUser(enrolled, { ...workspace, deletedAt: new Date() } as Workspace))
+      .rejects.toThrow('This workspace is unavailable');
+    expect(users.updateLastLogin).not.toHaveBeenCalled();
+    expect(sessions.createSessionAndToken).not.toHaveBeenCalled();
+  });
+
   it('uses the native session service for signup and initial setup', async () => {
     const registration = { email: login.email, password: login.password, name: 'Owner' };
     signup.signup.mockResolvedValueOnce(user);

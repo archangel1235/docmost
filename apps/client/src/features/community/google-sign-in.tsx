@@ -1,4 +1,12 @@
-import { Alert, Button, Divider, Loader } from "@mantine/core";
+import {
+  Alert,
+  Anchor,
+  Button,
+  Divider,
+  Loader,
+  Stack,
+  Text,
+} from "@mantine/core";
 import { IconBrandGoogle } from "@tabler/icons-react";
 import { useIntegrationHealth } from "./use-integrations";
 
@@ -10,7 +18,8 @@ export function GoogleSignIn({
   showDivider?: boolean;
 }) {
   const { data, isPending, isLoading, isError } = useIntegrationHealth();
-  if (!googleOnly && !data?.googleConfigured) return null;
+  if (!googleOnly && !data?.googleConfigured && !data?.googleSignup)
+    return null;
   if (googleOnly && (isPending || isLoading))
     return <Loader size="sm" aria-label="Loading Google sign-in" />;
   if (googleOnly && (isError || !data?.googleConfigured))
@@ -28,8 +37,18 @@ export function GoogleSignIn({
           Google sign-in is unavailable. Please try again later or contact your
           workspace administrator.
         </Alert>
+        {data?.googleSignup && (
+          <Anchor
+            href="/integrations/google/login?signup=1"
+            ta="center"
+            mt="sm"
+          >
+            Sign up with Google
+          </Anchor>
+        )}
       </>
     );
+  const signup = data?.googleSignup === true;
   return (
     <>
       <Button
@@ -41,6 +60,17 @@ export function GoogleSignIn({
       >
         Continue with Google
       </Button>
+      {signup && (
+        <Stack gap="xs" mt="md">
+          <Anchor href="/integrations/google/login?signup=1" ta="center">
+            Sign up with Google
+          </Anchor>
+          <Text size="sm" c="dimmed" ta="center">
+            Matching invited users can join directly. Otherwise, the workspace
+            owner must approve your request before you can sign in.
+          </Text>
+        </Stack>
+      )}
       {showDivider && <Divider my="md" label="or" labelPosition="center" />}
     </>
   );

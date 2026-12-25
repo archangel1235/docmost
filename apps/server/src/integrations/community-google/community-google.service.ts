@@ -4,15 +4,18 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '@nestjs-labs/nestjs-ioredis';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Redis } from 'ioredis';
-import { Workspace } from '@docmost/db/types/entity.types';
+import { User, Workspace } from '@docmost/db/types/entity.types';
 import { AuthService } from '../../core/auth/services/auth.service';
 import { proxyFetch } from '../../common/proxy-fetch';
+import { EnvironmentService } from '../environment/environment.service';
+import { CommunityEnrollmentService } from './community-enrollment.service';
 
 export const COMMUNITY_GOOGLE_FLOW_COOKIE = 'docmost_google_flow';
 const FLOW_SECONDS = 600;
@@ -28,6 +31,7 @@ type GoogleFlow = {
   workspaceId: string;
   verifier: string;
   expiresAt: number;
+  signup?: boolean;
 };
 
 function randomToken(bytes = 32): string {
@@ -92,12 +96,22 @@ export class CommunityGoogleService {
     private readonly config: ConfigService,
     private readonly auth: AuthService,
     redisService: RedisService,
+    @Optional() private readonly enrollment?: CommunityEnrollmentService,
+    @Optional() private readonly environment?: EnvironmentService,
   ) {
     this.redis = redisService.getOrThrow();
   }
 
   isConfigured(): boolean {
     return Boolean(this.googleConfig());
+  }
+
+  private signupEnabled(): boolean {
+    const environmentValue = this.environment?.isCommunityGoogleSignup?.();
+    if (typeof environmentValue === 'boolean') return environmentValue;
+    const enabled = (key: string) => String(this.config.get<string>(key) ?? '')
+      .trim().toLowerCase() === 'true';
+    return enabled('COMMUNITY_GOOGLE_ONLY') && enabled('COMMUNITY_GOOGLE_SIGNUP');
   }
 
   private googleConfig(): GoogleConfig | undefined {
@@ -120,7 +134,7 @@ export class CommunityGoogleService {
     return config;
   }
 
-  async start(workspace: Workspace, callbackUrl: string) {
+  async start(workspace: Workspace, callbackUrl: string, signup = false) {
     const config = this.requireConfig();
     const state = randomToken();
     const verifier = randomToken(48);
@@ -129,6 +143,7 @@ export class CommunityGoogleService {
       workspaceId: workspace.id,
       verifier,
       expiresAt: Date.now() + FLOW_SECONDS * 1000,
+      signup: signup === true && this.signupEnabled(),
     };
     try {
       const saved = await this.redis.set(
@@ -163,7 +178,7 @@ export class CommunityGoogleService {
     callbackUrl: string,
     query: { state?: unknown; code?: unknown; error?: unknown },
     cookie: unknown,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const config = this.requireConfig();
     const state = single(query.state);
     const browserState = single(cookie);
@@ -194,7 +209,8 @@ export class CommunityGoogleService {
         !flow ||
         typeof flow.workspaceId !== 'string' ||
         typeof flow.verifier !== 'string' ||
-        typeof flow.expiresAt !== 'number'
+        typeof flow.expiresAt !== 'number' ||
+        (flow.signup !== undefined && typeof flow.signup !== 'boolean')
       ) {
         throw new Error('Invalid Google flow');
       }
@@ -235,14 +251,36 @@ export class CommunityGoogleService {
       throw new ForbiddenException('Google email is not verified');
     }
     const email = single(identity.email);
-    if (!email || normalizeEmail(email) !== config.ownerEmail) {
+    if (!email) {
+      throw new ForbiddenException('Google email is not verified');
+    }
+    const normalizedEmail = normalizeEmail(email);
+    if (normalizedEmail === config.ownerEmail) {
+      return this.auth.loginWithGoogleOwner(normalizedEmail, workspace);
+    }
+
+    if (!this.signupEnabled()) {
       this.logger.warn('Google sign-in denied for an unlinked email');
       throw new ForbiddenException(
         'This Google account is not linked to this Docmost owner',
       );
     }
 
-    return this.auth.loginWithGoogleOwner(normalizeEmail(email), workspace);
+    const sub = single(identity.sub)?.trim();
+    if (!sub || sub.length > 255) {
+      throw new ForbiddenException('Google account identity is unavailable');
+    }
+    const name = single(identity.name)?.trim() || undefined;
+    if (!this.enrollment) {
+      throw new ServiceUnavailableException('Google signup is temporarily unavailable');
+    }
+    const user: User | null = await this.enrollment.resolve(
+      workspace,
+      { email: normalizedEmail, sub, name },
+      flow.signup === true,
+    );
+    if (!user) return null;
+    return this.auth.loginWithGoogleUser(user, workspace);
   }
 
   private async request(url: string, init: RequestInit): Promise<Record<string, unknown>> {

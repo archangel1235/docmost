@@ -131,7 +131,7 @@ export default function App() {
           <Route path={"/login"} element={<LoginPage />} />
           <Route path={"/sso/error"} element={<SsoError />} />
           <Route path={"/signup"} element={<GoogleOnlyAuthGate><Error404 /></GoogleOnlyAuthGate>} />
-          <Route path={"/invites/:invitationId"} element={<GoogleOnlyAuthGate><InviteSignup /></GoogleOnlyAuthGate>} />
+          <Route path={"/invites/:invitationId"} element={<GoogleOnlyAuthGate allowInvitation><InviteSignup /></GoogleOnlyAuthGate>} />
           <Route path={"/forgot-password"} element={<GoogleOnlyAuthGate><ForgotPassword /></GoogleOnlyAuthGate>} />
           <Route path={"/password-reset"} element={<GoogleOnlyAuthGate><PasswordReset /></GoogleOnlyAuthGate>} />
           <Route path={"/login/mfa"} element={<MfaChallengePage />} />

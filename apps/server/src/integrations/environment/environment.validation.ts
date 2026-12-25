@@ -69,6 +69,13 @@ export class EnvironmentVariables {
   COMMUNITY_GOOGLE_ONLY: string;
 
   @IsOptional()
+  @IsString()
+  @Matches(/^\s*(true|false)?\s*$/i, {
+    message: 'COMMUNITY_GOOGLE_SIGNUP must be true or false',
+  })
+  COMMUNITY_GOOGLE_SIGNUP: string;
+
+  @IsOptional()
   @IsUrl(
     { protocols: [], require_tld: true },
     {

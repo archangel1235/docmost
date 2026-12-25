@@ -8,7 +8,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { GoogleSignIn } from "./google-sign-in";
 import { IntegrationSettings } from "./integration-settings";
 import PersonalSpace from "./personal-space";
@@ -17,8 +25,9 @@ import { WorkspaceOptions } from "./workspace-options";
 import { CommunitySourceLink } from "./source-link";
 import { AiLegacyTools } from "@/features/ai/ai-legacy-tools";
 
+const role = vi.hoisted(() => ({ isOwner: true, isAdmin: true }));
 vi.mock("@/hooks/use-user-role", () => ({
-  default: () => ({ isOwner: true, isAdmin: true }),
+  default: () => role,
 }));
 vi.mock("@/main.tsx", async () => ({
   queryClient: new (await import("@tanstack/react-query")).QueryClient(),
@@ -40,6 +49,10 @@ beforeAll(() => {
       configurable: true,
       value: { addEventListener() {}, removeEventListener() {} },
     });
+  beforeEach(() => {
+    role.isOwner = true;
+    role.isAdmin = true;
+  });
 });
 afterEach(() => {
   cleanup();
@@ -135,6 +148,192 @@ describe("native integrations", () => {
         }),
       ),
     );
+  });
+
+  it("shows Google signup requests to owners and refetches after approve and reject", async () => {
+    const items = [
+      {
+        id: "r1",
+        email: "first@example.com",
+        name: "First",
+        createdAt: "2026-12-25T12:00:00Z",
+      },
+      {
+        id: "r2",
+        email: "second@example.com",
+        name: "Second",
+        createdAt: "2026-12-25T12:00:00Z",
+      },
+    ];
+    const data = {
+      "/integrations/health": {
+        status: "ok",
+        googleConfigured: true,
+        googleSignup: true,
+      },
+      "/integrations/google/requests": { items },
+      "/integrations/google/requests/r1/approve": { ok: true },
+      "/integrations/google/requests/r2/reject": { ok: true },
+    };
+    const fetch = mockFetch(data);
+    mount(<IntegrationSettings tab="sso" />);
+    expect(await screen.findByText("first@example.com")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Google sign-in is available to workspace members. New users can request access with Google.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/configured for the Docmost owner/)).toBeNull();
+    expect(
+      screen.getByText(
+        /ordinary member access through the workspace’s default group/,
+      ),
+    ).toBeTruthy();
+    data["/integrations/google/requests"] = { items: [items[1]] };
+    fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
+    await waitFor(() =>
+      expect(screen.queryByText("first@example.com")).toBeNull(),
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      "/integrations/google/requests/r1/approve",
+      expect.objectContaining({ method: "POST", body: "{}" }),
+    );
+    data["/integrations/google/requests"] = { items: [] };
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(
+      await screen.findByText("No pending Google access requests."),
+    ).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(
+      "/integrations/google/requests/r2/reject",
+      expect.objectContaining({ method: "POST", body: "{}" }),
+    );
+    expect(
+      fetch.mock.calls.filter(
+        ([path]) => path === "/integrations/google/requests",
+      ),
+    ).toHaveLength(3);
+  });
+
+  it("does not request Google access management for non-owners or when signup is off", async () => {
+    const fetch = mockFetch({
+      "/integrations/health": {
+        status: "ok",
+        googleConfigured: true,
+        googleSignup: true,
+      },
+    });
+    role.isOwner = false;
+    mount(<IntegrationSettings tab="sso" />);
+    expect(
+      screen.getByText(
+        "Only the workspace owner can manage these integrations.",
+      ),
+    ).toBeTruthy();
+    expect(
+      fetch.mock.calls.some(
+        ([path]) => path === "/integrations/google/requests",
+      ),
+    ).toBe(false);
+    cleanup();
+    role.isOwner = true;
+    fetch.mockClear();
+    const disabledFetch = mockFetch({
+      "/integrations/health": {
+        status: "ok",
+        googleConfigured: true,
+        googleSignup: false,
+      },
+    });
+    mount(<IntegrationSettings tab="sso" />);
+    await screen.findByRole("link", { name: "Continue with Google" });
+    expect(
+      screen.queryByRole("heading", { name: "Google access requests" }),
+    ).toBeNull();
+    expect(
+      disabledFetch.mock.calls.some(
+        ([path]) => path === "/integrations/google/requests",
+      ),
+    ).toBe(false);
+  });
+
+  it("reports Google access request failures without hiding the list", async () => {
+    const fetch = mockFetch({
+      "/integrations/health": {
+        status: "ok",
+        googleConfigured: true,
+        googleSignup: true,
+      },
+      "/integrations/google/requests": {
+        items: [
+          {
+            id: "r1",
+            email: "first@example.com",
+            name: "First",
+            createdAt: "2026-12-25T12:00:00Z",
+          },
+        ],
+      },
+    });
+    fetch.mockImplementation(async (url) => ({
+      ok: String(url) !== "/integrations/google/requests/r1/approve",
+      status:
+        String(url) === "/integrations/google/requests/r1/approve" ? 403 : 200,
+      json: async () =>
+        String(url) === "/integrations/google/requests/r1/approve"
+          ? { error: "Forbidden" }
+          : String(url) === "/integrations/health"
+            ? { status: "ok", googleConfigured: true, googleSignup: true }
+            : {
+                items: [
+                  {
+                    id: "r1",
+                    email: "first@example.com",
+                    name: "First",
+                    createdAt: "2026-12-25T12:00:00Z",
+                  },
+                ],
+              },
+    }));
+    mount(<IntegrationSettings tab="sso" />);
+    await screen.findByText("first@example.com");
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("Forbidden")).toBeTruthy();
+    expect(screen.getByText("first@example.com")).toBeTruthy();
+  });
+
+  it("shows a loading state while owner Google access requests are fetched", async () => {
+    const fetch = mockFetch({
+      "/integrations/health": {
+        status: "ok",
+        googleConfigured: true,
+        googleSignup: true,
+      },
+    });
+    let release!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      release = resolve;
+    });
+    fetch.mockImplementation(async (url) => {
+      if (url === "/integrations/google/requests")
+        return { ok: true, status: 200, json: async () => pending };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "ok",
+          googleConfigured: true,
+          googleSignup: true,
+        }),
+      };
+    });
+    mount(<IntegrationSettings tab="sso" />);
+    expect(
+      await screen.findByLabelText("Loading Google access requests"),
+    ).toBeTruthy();
+    release({ items: [] });
+    expect(
+      await screen.findByText("No pending Google access requests."),
+    ).toBeTruthy();
   });
 
   it("offers personal space creation and reports the disabled workspace option", async () => {

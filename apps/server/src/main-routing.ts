@@ -5,6 +5,8 @@ export const API_PREFIX_EXCLUDED_ROUTES = [
   'integrations/ai-data/:action',
   'integrations/google/login',
   'integrations/google/callback',
+  'integrations/google/requests',
+  'integrations/google/requests/:id/:action',
   'integrations/health',
   'integrations/personal-space',
   'integrations/template-data',

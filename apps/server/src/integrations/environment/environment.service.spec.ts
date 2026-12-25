@@ -87,6 +87,21 @@ describe('EnvironmentService', () => {
     ]);
   });
 
+  it('enables Google signup only when both opt-ins are true', () => {
+    expect(createService({}).isCommunityGoogleSignup()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_SIGNUP: 'true' }).isCommunityGoogleSignup()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: 'true' }).isCommunityGoogleSignup()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: 'true', COMMUNITY_GOOGLE_SIGNUP: 'false' }).isCommunityGoogleSignup()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: 'TRUE', COMMUNITY_GOOGLE_SIGNUP: ' true ' }).isCommunityGoogleSignup()).toBe(true);
+    const base = {
+      DATABASE_URL: 'postgres://localhost/docmost',
+      REDIS_URL: 'redis://localhost:6379',
+      APP_SECRET: 'a'.repeat(32),
+    };
+    expect(validateSync(plainToInstance(EnvironmentVariables, { ...base, COMMUNITY_GOOGLE_SIGNUP: 'tru' })))
+      .toEqual([expect.objectContaining({ property: 'COMMUNITY_GOOGLE_SIGNUP' })]);
+  });
+
   describe('getNativeAiConfig', () => {
     const azure = {
       AZURE_OPENAI_API_KEY: 'azure-key',

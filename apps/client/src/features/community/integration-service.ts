@@ -11,6 +11,13 @@ export type IntegrationHealth = {
   status: string;
   googleConfigured: boolean;
   googleOnly?: boolean;
+  googleSignup?: boolean;
+};
+export type GoogleAccessRequest = {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string | number;
 };
 export type IntegrationSpace = {
   id: string;
@@ -71,6 +78,17 @@ export async function integrationRequest<T>(
 }
 
 export const getHealth = () => integrationRequest<IntegrationHealth>("health");
+export const getGoogleAccessRequests = () =>
+  integrationRequest<{ items: GoogleAccessRequest[] }>("google/requests");
+export const decideGoogleAccessRequest = (
+  id: string,
+  decision: "approve" | "reject",
+) =>
+  integrationRequest<{ ok: boolean }>(
+    `google/requests/${encodeURIComponent(id)}/${decision}`,
+    "POST",
+    {},
+  );
 export const getWorkspaceOptions = () =>
   integrationRequest<WorkspaceOptions>("workspace-options");
 export const setWorkspaceOption = (

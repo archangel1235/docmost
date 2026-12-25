@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { MODULE_METADATA } from '@nestjs/common/constants';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { parse, serialize } from 'cookie';
 import { ConfigService } from '@nestjs/config';
@@ -9,6 +10,9 @@ import { proxyFetch } from '../../common/proxy-fetch';
 import { API_PREFIX_EXCLUDED_ROUTES } from '../../main-routing';
 import { CommunityGoogleController } from './community-google.controller';
 import { CommunityGoogleService } from './community-google.service';
+import { CommunityEnrollmentService } from './community-enrollment.service';
+import { CommunityEnrollmentController } from './community-enrollment.controller';
+import { CommunityGoogleModule } from './community-google.module';
 
 jest.mock('../../common/proxy-fetch', () => ({ proxyFetch: jest.fn() }));
 
@@ -16,12 +20,14 @@ describe('Community Google routes', () => {
   let app: NestFastifyApplication;
   let config: Record<string, string>;
   let store: Map<string, string>;
-  const auth = { loginWithGoogleOwner: jest.fn() };
+  const auth = { loginWithGoogleOwner: jest.fn(), loginWithGoogleUser: jest.fn() };
+  const enrollment = { resolve: jest.fn() };
   const environment = {
     isHttps: () => true,
     getAppUrl: () => 'https://docs.example.com',
     getCookieExpiresIn: () => new Date('2030-01-01T00:00:00Z'),
     isCommunityGoogleOnly: jest.fn(),
+    isCommunityGoogleSignup: jest.fn(),
   };
   const fetchMock = proxyFetch as jest.Mock;
 
@@ -29,6 +35,9 @@ describe('Community Google routes', () => {
     jest.clearAllMocks();
     store = new Map();
     environment.isCommunityGoogleOnly.mockReturnValue(false);
+    environment.isCommunityGoogleSignup.mockReturnValue(false);
+    enrollment.resolve.mockReset();
+    auth.loginWithGoogleUser.mockResolvedValue('enrolled-token');
     config = {
       COMMUNITY_GOOGLE_CLIENT_ID: 'id',
       COMMUNITY_GOOGLE_CLIENT_SECRET: 'secret',
@@ -42,6 +51,7 @@ describe('Community Google routes', () => {
         { provide: ConfigService, useValue: { get: (key: string) => config[key] } },
         { provide: AuthService, useValue: auth },
         { provide: EnvironmentService, useValue: environment },
+        { provide: CommunityEnrollmentService, useValue: enrollment },
         {
           provide: RedisService,
           useValue: {
@@ -89,19 +99,30 @@ describe('Community Google routes', () => {
   it('serves health as raw JSON at the gateway path and includes required static exclusions', async () => {
     const result = await app.inject({ method: 'GET', url: '/integrations/health' });
     expect(result.statusCode).toBe(200);
-    expect(result.json()).toEqual({ status: 'ok', googleConfigured: true, googleOnly: false });
+    expect(result.json()).toEqual({ status: 'ok', googleConfigured: true, googleOnly: false, googleSignup: false });
     config.COMMUNITY_GOOGLE_CLIENT_SECRET = '';
     environment.isCommunityGoogleOnly.mockReturnValue(true);
+    environment.isCommunityGoogleSignup.mockReturnValue(true);
     const disabled = await app.inject({ method: 'GET', url: '/integrations/health' });
-    expect(disabled.json()).toEqual({ status: 'ok', googleConfigured: false, googleOnly: true });
+    expect(disabled.json()).toEqual({ status: 'ok', googleConfigured: false, googleOnly: true, googleSignup: true });
     expect(API_PREFIX_EXCLUDED_ROUTES).toEqual(expect.arrayContaining([
       'integrations/google/login', 'integrations/google/callback', 'integrations/health',
+      'integrations/google/requests', 'integrations/google/requests/:id/:action',
       'integrations/personal-space', 'integrations/template-data', 'integrations/template-data/:id',
       'integrations/template-data/:id/:action', 'integrations/workspace-options',
       'integrations/keys', 'integrations/keys/revoke', 'mcp',
     ]));
     expect(API_PREFIX_EXCLUDED_ROUTES).not.toContain('gateway');
     expect(API_PREFIX_EXCLUDED_ROUTES).not.toContain('api/gateway');
+  });
+
+  it('registers enrollment controller and exports its service from the Google module', () => {
+    expect(Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CommunityGoogleModule))
+      .toEqual(expect.arrayContaining([CommunityGoogleController, CommunityEnrollmentController]));
+    expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CommunityGoogleModule))
+      .toEqual(expect.arrayContaining([CommunityGoogleService, CommunityEnrollmentService]));
+    expect(Reflect.getMetadata(MODULE_METADATA.EXPORTS, CommunityGoogleModule))
+      .toContain(CommunityEnrollmentService);
   });
 
   it('redirects to Google, validates CSRF, and issues only native session cookies', async () => {
@@ -155,5 +176,56 @@ describe('Community Google routes', () => {
     const disabled = await app.inject({ method: 'GET', url: '/integrations/google/login', headers: { 'x-forwarded-proto': 'https' } });
     expect(disabled.statusCode).toBe(503);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('redirects pending signup without an auth cookie and never consumes it twice', async () => {
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
+    environment.isCommunityGoogleSignup.mockReturnValue(true);
+    enrollment.resolve.mockResolvedValue(null);
+    const start = await app.inject({ method: 'GET', url: '/integrations/google/login?signup=1', headers: { 'x-forwarded-proto': 'https' } });
+    const state = new URL(start.headers.location!).searchParams.get('state')!;
+    const cookie = start.cookies.find((entry) => entry.name === 'docmost_google_flow')!;
+    fetchMock.mockResolvedValueOnce(Response.json({ access_token: 'google-token' }));
+    fetchMock.mockResolvedValueOnce(Response.json({ email: 'member@example.com', email_verified: true, sub: 'subject', name: 'Member' }));
+    const callback = await app.inject({
+      method: 'GET', url: `/integrations/google/callback?state=${state}&code=code`,
+      headers: { 'x-forwarded-proto': 'https', cookie: `${cookie.name}=${cookie.value}` },
+    });
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe('/login?google=pending');
+    expect(callback.cookies.some((entry) => entry.name === 'authToken')).toBe(false);
+    expect(callback.cookies.find((entry) => entry.name === 'docmost_google_flow')).toMatchObject({ value: '' });
+    expect(enrollment.resolve).toHaveBeenCalledWith({ id: 'workspace-1' }, {
+      email: 'member@example.com', sub: 'subject', name: 'Member',
+    }, true);
+    expect(auth.loginWithGoogleUser).not.toHaveBeenCalled();
+    const replay = await app.inject({
+      method: 'GET', url: `/integrations/google/callback?state=${state}&code=code`,
+      headers: { 'x-forwarded-proto': 'https', cookie: `${cookie.name}=${cookie.value}` },
+    });
+    expect(replay.statusCode).toBe(400);
+    expect(enrollment.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not accept a signup flag from the callback and issues a native cookie for linked login', async () => {
+    environment.isCommunityGoogleSignup.mockReturnValue(true);
+    const member = { id: 'member', workspaceId: 'workspace-1' };
+    enrollment.resolve.mockResolvedValue(member);
+    const start = await app.inject({ method: 'GET', url: '/integrations/google/login?signup=0', headers: { 'x-forwarded-proto': 'https' } });
+    const state = new URL(start.headers.location!).searchParams.get('state')!;
+    const cookie = start.cookies.find((entry) => entry.name === 'docmost_google_flow')!;
+    fetchMock.mockResolvedValueOnce(Response.json({ access_token: 'google-token' }));
+    fetchMock.mockResolvedValueOnce(Response.json({ email: 'member@example.com', email_verified: true, sub: 'subject' }));
+    const callback = await app.inject({
+      method: 'GET', url: `/integrations/google/callback?state=${state}&code=code&signup=1`,
+      headers: { 'x-forwarded-proto': 'https', cookie: `${cookie.name}=${cookie.value}` },
+    });
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe('/');
+    expect(callback.cookies.find((entry) => entry.name === 'authToken')).toMatchObject({ value: 'enrolled-token', httpOnly: true });
+    expect(enrollment.resolve).toHaveBeenCalledWith({ id: 'workspace-1' }, {
+      email: 'member@example.com', sub: 'subject', name: undefined,
+    }, false);
+    expect(auth.loginWithGoogleUser).toHaveBeenCalledWith(member, { id: 'workspace-1' });
   });
 });

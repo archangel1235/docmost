@@ -4,7 +4,9 @@ import {
   createApiKey,
   createPersonalSpace,
   deleteTemplate,
+  decideGoogleAccessRequest,
   getApiKeys,
+  getGoogleAccessRequests,
   getHealth,
   getPersonalSpace,
   getTemplates,
@@ -32,6 +34,9 @@ describe("native integration contracts", () => {
       "/integrations/health",
       "/integrations/google/login",
       "/integrations/google/callback",
+      "/integrations/google/requests",
+      "/integrations/google/requests/request-1/approve",
+      "/integrations/google/requests/request-1/reject",
       "/integrations/workspace-options",
       "/integrations/personal-space",
       "/integrations/template-data/t1/use",
@@ -45,6 +50,7 @@ describe("native integration contracts", () => {
       "/integrations/personal",
       "/integrations/ai",
       "/integrations/slack/link",
+      "/integrations/google/requests/request-1/invalid",
     ])
       expect(pattern.test(path), path).toBe(false);
   });
@@ -53,11 +59,13 @@ describe("native integration contracts", () => {
       status: "ok",
       googleConfigured: true,
       googleOnly: true,
+      googleSignup: true,
     });
     expect(await getHealth()).toEqual({
       status: "ok",
       googleConfigured: true,
       googleOnly: true,
+      googleSignup: true,
     });
     await getWorkspaceOptions();
     await setWorkspaceOption("templates", false);
@@ -75,6 +83,36 @@ describe("native integration contracts", () => {
       method: "POST",
       body: '{"name":"My space"}',
     });
+  });
+
+  it("lists unwrapped Google access requests and posts empty decision JSON", async () => {
+    const items = [
+      {
+        id: "request-1",
+        email: "person@example.com",
+        name: "Person",
+        createdAt: "2026-12-25T12:00:00Z",
+      },
+    ];
+    const fetch = response({ items });
+    expect(await getGoogleAccessRequests()).toEqual({ items });
+    await decideGoogleAccessRequest("request-1", "approve");
+    await decideGoogleAccessRequest("request-1", "reject");
+    expect(fetch.mock.calls[0]).toEqual([
+      "/integrations/google/requests",
+      { method: "GET", credentials: "same-origin" },
+    ]);
+    for (const [index, decision] of ["approve", "reject"].entries()) {
+      expect(fetch.mock.calls[index + 1]).toEqual([
+        `/integrations/google/requests/request-1/${decision}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        },
+      ]);
+    }
   });
 
   it("uses raw key arrays and exact owner key requests", async () => {
