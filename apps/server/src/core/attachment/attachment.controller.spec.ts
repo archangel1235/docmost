@@ -28,14 +28,8 @@ import {
   postInChunks,
 } from '../../../test/multipart.helper';
 
-jest.mock(
-  '../../ee/template/services/template-access.service',
-  () => ({ TemplateAccessService: class TemplateAccessService {} }),
-  { virtual: true },
-);
-
 const USER = { id: 'user-id' };
-const WORKSPACE = { id: 'workspace-id', hostname: 'docs' };
+const WORKSPACE = { id: 'workspace-id', hostname: 'docs', settings: { templates: { allowMemberTemplates: true } } };
 const PAGE_ID = 'page-id';
 const ATTACHMENT_ID = '0195f9d2-7d3e-7b1a-9c3f-1a2b3c4d5e6f';
 const PUBLISH_ID = '20000000-0000-4000-8000-000000000002';
@@ -180,11 +174,12 @@ describe.each([
   const templateRepo = { findById: jest.fn() };
   const spaceMemberRepo = { getUserSpaceRoles: jest.fn() };
   const templateAccessService = { findEditableTemplate: jest.fn() };
+  const spaceAbility = { createForUser: jest.fn(async () => ({ cannot: () => false })) };
   const pageAccessService = {
     validateCanEdit: jest.fn(),
     validateCanView: jest.fn(),
   };
-  const moduleRef = { get: jest.fn(() => templateAccessService) };
+  const moduleRef = { get: jest.fn() };
   let controllerRef: AttachmentController;
 
   const postFile = (
@@ -206,6 +201,10 @@ describe.each([
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    templateRepo.findById.mockReset();
+    templateRepo.findById.mockImplementation((id, workspaceId) =>
+      templateAccessService.findEditableTemplate(id, USER, workspaceId === WORKSPACE.id ? WORKSPACE : { id: workspaceId }),
+    );
     uploadLimit = '2mb';
     routeError = new Promise((resolve) => (markRouteDone = resolve));
     fileReceived = new Promise((resolve) => (markFileReceived = resolve));
@@ -233,7 +232,7 @@ describe.each([
       attachmentService,
       storageService,
       {} as any,
-      {} as any,
+      spaceAbility as any,
       {
         findById: async () => {
           markFileReceived();
@@ -653,11 +652,8 @@ describe.each([
         USER,
         WORKSPACE,
       );
-      expect(moduleRef.get).toHaveBeenCalledWith(
-        jest.requireMock('../../ee/template/services/template-access.service')
-          .TemplateAccessService,
-        { strict: false },
-      );
+      expect(templateRepo.findById).toHaveBeenCalledWith(TEMPLATE_ID, WORKSPACE.id);
+      expect(moduleRef.get).not.toHaveBeenCalled();
       const row = attachmentRepo.insertAttachment.mock.calls[0][0];
       expect(row).toEqual(
         expect.objectContaining({ templateId: TEMPLATE_ID, spaceId: 'space-1' }),

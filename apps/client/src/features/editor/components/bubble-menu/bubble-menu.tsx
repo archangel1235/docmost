@@ -22,7 +22,7 @@ import {
   draftCommentIdAtom,
   showCommentPopupAtom,
 } from "@/features/comment/atoms/comment-atom";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { v7 as uuid7 } from "uuid";
 import {
   isCellSelection,
@@ -35,10 +35,9 @@ import {
   showAiMenuAtom,
   showLinkMenuAtom,
 } from "@/features/editor/atoms/editor-atoms";
-import {
-  userAtom,
-  workspaceAtom,
-} from "@/features/user/atoms/current-user-atom";
+import { userAtom } from "@/features/user/atoms/current-user-atom";
+import { useAiOptions } from "@/features/ai/use-ai-options";
+import { asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
 
 export interface BubbleMenuItem {
   name: string;
@@ -56,9 +55,10 @@ export const EditorBubbleMenu: FC<EditorBubbleMenuProps> = (props) => {
   const { templateMode = false } = props;
   const { t } = useTranslation();
   const [showAiMenu, setShowAiMenu] = useAtom(showAiMenuAtom);
+  const setAside = useSetAtom(asideStateAtom);
   const [showCommentPopup, setShowCommentPopup] = useAtom(showCommentPopupAtom);
-  const workspace = useAtomValue(workspaceAtom);
-  const isGenerativeAiEnabled = workspace?.settings?.ai?.generative === true;
+  const { data: aiOptions } = useAiOptions();
+  const isGenerativeAiEnabled = aiOptions?.editor === true;
   const user = useAtomValue(userAtom);
   const editorToolbarEnabled =
     user?.settings?.preferences?.editorToolbar ?? false;
@@ -199,6 +199,7 @@ export const EditorBubbleMenu: FC<EditorBubbleMenuProps> = (props) => {
               leftSection={<IconSparkles size={16} />}
               onClick={() => {
                 setShowAiMenu(true);
+                setAside({ tab: "editor", isAsideOpen: true });
               }}
             >
               {t("Ask AI")}

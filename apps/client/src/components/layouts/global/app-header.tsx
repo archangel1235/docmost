@@ -8,9 +8,8 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import classes from "./app-header.module.css";
-import React from "react";
 import TopMenu from "@/components/layouts/global/top-menu.tsx";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { IconSparkles } from "@tabler/icons-react";
 import useToggleAside from "@/hooks/use-toggle-aside.tsx";
 import APP_ROUTE from "@/lib/app-route.ts";
@@ -22,7 +21,7 @@ import {
 import { useToggleSidebar } from "@/components/layouts/global/hooks/hooks/use-toggle-sidebar.ts";
 import SidebarToggle from "@/components/ui/sidebar-toggle-button.tsx";
 import { useTranslation } from "react-i18next";
-import useTrial from "@/ee/hooks/use-trial.tsx";
+import { useTrial } from "@/features/community/compat";
 import { isCloud } from "@/lib/config.ts";
 import {
   SearchControl,
@@ -33,7 +32,7 @@ import {
   shareSearchSpotlight,
 } from "@/features/search/constants.ts";
 import { NotificationPopover } from "@/features/notification/components/notification-popover.tsx";
-import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
+import { useAiOptions } from "@/features/ai/use-ai-options";
 
 const links = [
   { link: APP_ROUTE.HOME, label: "Home" },
@@ -47,12 +46,9 @@ export function AppHeader() {
   const [desktopOpened] = useAtom(desktopSidebarAtom);
   const toggleDesktop = useToggleSidebar(desktopSidebarAtom);
   const { isTrial, trialDaysLeft } = useTrial();
-  const location = useLocation();
   const toggleAside = useToggleAside();
-  const [workspace] = useAtom(workspaceAtom);
-  const aiChatEnabled = workspace?.settings?.ai?.chat === true;
-
-  const isPageRoute = location.pathname.includes("/p/");
+  const { data: aiOptions } = useAiOptions();
+  const aiChatAvailable = !!aiOptions;
 
   const items = links.map((link) => (
     <Link key={link.label} to={link.link} className={classes.link}>
@@ -118,43 +114,23 @@ export function AppHeader() {
         </div>
 
         <Group px={"xl"} wrap="nowrap">
-          {aiChatEnabled && (
+          {aiChatAvailable && (
             <>
               <UnstyledButton
-                component={Link}
-                to="/ai"
                 className={classes.link}
                 visibleFrom="sm"
-                onClick={(e: React.MouseEvent) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
-                    return;
-                  }
-                  if (isPageRoute) {
-                    e.preventDefault();
-                    toggleAside("chat");
-                  }
-                }}
+                onClick={() => toggleAside("chat")}
               >
                 {t("AI Chat")}
               </UnstyledButton>
               <Tooltip label={t("AI Chat")} openDelay={250} withArrow>
                 <ActionIcon
-                  component={Link}
-                  to="/ai"
                   variant="subtle"
                   color="dark"
                   size="sm"
                   hiddenFrom="sm"
                   aria-label={t("AI Chat")}
-                  onClick={(e: React.MouseEvent) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) {
-                      return;
-                    }
-                    if (isPageRoute) {
-                      e.preventDefault();
-                      toggleAside("chat");
-                    }
-                  }}
+                  onClick={() => toggleAside("chat")}
                 >
                   <IconSparkles size={20} stroke={2} />
                 </ActionIcon>

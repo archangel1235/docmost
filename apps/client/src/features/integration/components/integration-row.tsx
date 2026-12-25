@@ -12,10 +12,10 @@ import {
   Integration,
 } from "../types/integration.types";
 import { getIntegrationIcon } from "./integration-icons";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
-import { Feature } from "@/ee/features";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { useHasFeature } from "@/features/community/compat";
+import { useUpgradeLabel } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { UpgradeBadge } from "@/features/community/compat";
 import { isCloud } from "@/lib/config.ts";
 
 // Keep in sync with apps/server/src/ee/licence/feature-registry.ts.

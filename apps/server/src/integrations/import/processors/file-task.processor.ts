@@ -16,7 +16,7 @@ export class FileTaskProcessor extends WorkerHost implements OnModuleDestroy {
   constructor(
     private readonly fileTaskService: FileImportTaskService,
     private readonly storageService: StorageService,
-    private readonly moduleRef: ModuleRef,
+    _moduleRef: ModuleRef,
     @InjectKysely() private readonly db: KyselyDB,
   ) {
     super();
@@ -41,22 +41,12 @@ export class FileTaskProcessor extends WorkerHost implements OnModuleDestroy {
     }
   }
 
-  private getPdfExportService() {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const PdfExportModule = require('./../../../ee/pdf-export/pdf-export.service');
-    return this.moduleRef.get(PdfExportModule.PdfExportService, {
-      strict: false,
-    });
-  }
-
   private async processExportTask(fileTaskId: string): Promise<void> {
-    const pdfExportService = this.getPdfExportService();
-    await pdfExportService.generateAndStorePdf(fileTaskId);
+    throw new Error('PDF export is not available');
   }
 
   private async processExportCleanup(): Promise<void> {
-    const pdfExportService = this.getPdfExportService();
-    await pdfExportService.cleanupExpiredExports();
+    return;
   }
 
   @OnWorkerEvent('active')

@@ -1,14 +1,16 @@
-import { ActionIcon, Box, Group, ScrollArea, Title, Tooltip } from "@mantine/core";
+import { ActionIcon, Box, Group, ScrollArea, Text, Title, Tooltip } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import { CommentErrorBoundary } from "@/features/comment/components/comment-error-boundary.tsx";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom.ts";
 import React, { lazy, ReactNode, Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
-import { pageEditorAtom } from "@/features/editor/atoms/editor-atoms.ts";
+import { pageEditorAtom, pageEditorBindingAtom, showAiMenuAtom } from "@/features/editor/atoms/editor-atoms.ts";
 import { ASIDE_PANEL_ID } from "@/hooks/use-toggle-aside.tsx";
 import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
+import { aiPageRoute } from "@/features/ai/use-current-ai-page";
+import { useLocation } from "react-router-dom";
 
 const CommentListWithTabs = lazy(
   () => import("@/features/comment/components/comment-list-with-tabs.tsx"),
@@ -19,8 +21,9 @@ const TableOfContents = lazy(() =>
   ).then((m) => ({ default: m.TableOfContents })),
 );
 const AsideChatPanel = lazyWithPrefetch(
-  () => import("@/ee/ai-chat/components/aside-chat-panel"),
+  () => import("@/features/ai/ai-chat").then((m) => ({ default: m.AiChatPanel })),
 );
+const AsideEditor = lazyWithPrefetch(() => import("@/features/ai/ai-editor-menu").then((m) => ({ default: m.EditorAiMenu })));
 const PageDetailsAside = lazy(() =>
   import("@/features/page-details/components/page-details-aside.tsx").then(
     (m) => ({ default: m.PageDetailsAside }),
@@ -31,7 +34,23 @@ export default function Aside() {
   const [{ tab, isAsideOpen }, setAsideState] = useAtom(asideStateAtom);
   const { t } = useTranslation();
   const pageEditor = useAtomValue(pageEditorAtom);
+  const binding = useAtomValue(pageEditorBindingAtom);
+  const setShowAiMenu = useSetAtom(showAiMenuAtom);
+  const { pathname } = useLocation();
+  const routeId = aiPageRoute(pathname);
+  const editor = binding?.editable && (binding.pageId === routeId || binding.slugId === routeId || (!routeId && pathname.includes("/p/"))) ? binding.editor : null;
   const closeAside = () => setAsideState((s) => ({ ...s, isAsideOpen: false }));
+
+  useEffect(() => {
+    if (tab === "editor" && isAsideOpen) setShowAiMenu(true);
+    else setShowAiMenu(false);
+  }, [isAsideOpen, tab, setShowAiMenu]);
+
+  useEffect(() => {
+    if (tab === "editor" && !editor && pathname && !pathname.includes("/p/")) {
+      setAsideState((s) => ({ ...s, isAsideOpen: false }));
+    }
+  }, [editor, pathname, tab, setAsideState]);
 
   useEffect(() => {
     if (!isAsideOpen) return;
@@ -55,8 +74,12 @@ export default function Aside() {
       title = "Table of contents";
       break;
     case "chat":
-      component = <AsideChatPanel />;
+      component = <AsideChatPanel document={!!routeId} />;
       title = "AI Chat";
+      break;
+    case "editor":
+      component = isAsideOpen ? editor ? <AsideEditor editor={editor} /> : <Text size="sm" c="dimmed">Select text in an editable document first.</Text> : null;
+      title = "AI editor";
       break;
     case "details":
       component = <PageDetailsAside />;
@@ -71,7 +94,7 @@ export default function Aside() {
     <Box p="md" style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       {component && (
         <>
-          {tab !== "chat" && (
+          {tab !== "chat" && (tab !== "editor" || !editor) && (
             <Group justify="space-between" wrap="nowrap" mb="md">
               <Title order={2} size="h6" fw={500}>{t(title)}</Title>
               <Tooltip label={t("Close")} withArrow>

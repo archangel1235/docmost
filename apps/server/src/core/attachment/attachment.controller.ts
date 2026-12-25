@@ -106,7 +106,7 @@ export class AttachmentController {
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
     private readonly templateRepo: TemplateRepo,
     private readonly spaceMemberRepo: SpaceMemberRepo,
-    private readonly moduleRef: ModuleRef,
+    _moduleRef: ModuleRef,
     private readonly spaceRepo: SpaceRepo,
     private readonly diagramDrafts: DiagramDraftService,
   ) {}
@@ -885,26 +885,18 @@ export class AttachmentController {
     user: User,
     workspace: Workspace,
   ): Promise<Template> {
-    let TemplateAccessModule: any;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      TemplateAccessModule = require('./../../ee/template/services/template-access.service');
-    } catch (err) {
-      this.logger.debug(
-        'Template module requested but EE module not bundled in this build',
-      );
-      throw new NotFoundException('Template not found');
+    const template = await this.templateRepo.findById(templateId, workspace.id);
+    if (!template) throw new NotFoundException('Template not found');
+    if (template.spaceId) {
+      const ability = await this.spaceAbility.createForUser(user, template.spaceId);
+      if (ability.cannot(SpaceCaslAction.Edit, SpaceCaslSubject.Page)) {
+        throw new ForbiddenException();
+      }
+    } else if (user.role !== 'owner' && user.role !== 'admin') {
+      const allowMembers = (workspace.settings as { templates?: { allowMemberTemplates?: boolean } })?.templates?.allowMemberTemplates === true;
+      if (!allowMembers) throw new ForbiddenException();
     }
-
-    const templateAccessService = this.moduleRef.get(
-      TemplateAccessModule.TemplateAccessService,
-      { strict: false },
-    );
-    return templateAccessService.findEditableTemplate(
-      templateId,
-      user,
-      workspace,
-    );
+    return template;
   }
 
   private async canViewTemplateFile(

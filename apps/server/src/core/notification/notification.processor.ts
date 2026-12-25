@@ -42,7 +42,7 @@ export class NotificationProcessor
     private readonly pageNotificationService: PageNotificationService,
     private readonly verificationNotificationService: VerificationNotificationService,
     private readonly domainService: DomainService,
-    private readonly moduleRef: ModuleRef,
+    _moduleRef: ModuleRef,
     private readonly wsService: WsService,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
     @InjectKysely() private readonly db: KyselyDB,
@@ -252,30 +252,7 @@ export class NotificationProcessor
   }
 
   private async runVerificationReconcile(): Promise<void> {
-    let eeModule: { PageVerificationSchedulerService?: unknown };
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      eeModule = require('../../ee/page-verification/page-verification-scheduler.service');
-    } catch {
-      this.logger.debug(
-        'VERIFICATION_RECONCILE fired but EE scheduler not bundled in this build',
-      );
-      return;
-    }
-
-    const schedulerClass = eeModule.PageVerificationSchedulerService as
-      | (new (...args: unknown[]) => { reconcile(): Promise<void> })
-      | undefined;
-    if (!schedulerClass) return;
-
-    const scheduler = this.moduleRef.get(schedulerClass, { strict: false });
-    if (!scheduler) {
-      this.logger.warn(
-        'VERIFICATION_RECONCILE fired but scheduler service not resolvable',
-      );
-      return;
-    }
-    await scheduler.reconcile();
+    this.logger.debug('Verification reconciliation is not available');
   }
 
   private async getWorkspaceUrl(workspaceId: string): Promise<string> {

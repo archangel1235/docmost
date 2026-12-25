@@ -28,7 +28,8 @@ vi.mock("@/features/editor/extensions/base-paste-menu", () => ({
   basePasteMenuKey: { getState: () => mocks.pasteState },
 }));
 
-vi.mock("@/ee/hooks/use-feature", () => ({
+vi.mock("@/features/community/compat", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/features/community/compat")>(),
   useHasFeature: () => mocks.hasBases,
 }));
 

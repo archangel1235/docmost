@@ -26,6 +26,38 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Native AI
+
+The community server provides authenticated, same-origin AI at
+`/integrations/ai-data/{status,options,chat,editor,search}`. `status` and
+`options` support GET; `options` supports POST; `chat` supports GET, POST and
+DELETE (optional `pageId`); `editor` and `search` support POST. API keys and
+OAuth tokens cannot use these endpoints. Workspace owners and admins can change
+the `search`, `editor`, and `chat` options; they default to enabled unless
+explicitly disabled. Document access is checked for both context and history.
+Search uses accessible PostgreSQL pages; embeddings are optional.
+
+Set `AI_API_KEY`, `AI_API_URL` (OpenAI-compatible base URL, default
+`https://api.openai.com/v1`), and `AI_CHAT_MODEL` (or `AI_COMPLETION_MODEL`).
+`OPENAI_API_KEY` and `OPENAI_API_URL` are also accepted. `AI_EMBEDDING_MODEL`
+optionally enables ranking; `AI_TIMEOUT` is in milliseconds (default `110000`).
+Azure-compatible deployments may use `AZURE_OPENAI_API_KEY`,
+`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, and
+`AZURE_OPENAI_EMBEDDING_DEPLOYMENT` instead. Azure requires its own endpoint,
+key and deployment; an incomplete Azure configuration disables native AI rather
+than sending its key to OpenAI. Do not mix Azure and generic provider
+credentials/URLs without explicitly selecting `AI_DRIVER=azure` (also accepted:
+`azure-openai`) or `AI_DRIVER=openai-compatible` / `openai`. The `AI_*` and
+`OPENAI_*` model/key/URL values belong to the generic provider; Azure uses its
+own `AZURE_OPENAI_*` values. The native backend supports OpenAI-compatible
+HTTP providers; use `AI_DRIVER=openai-compatible` for a custom compatible
+endpoint.
+Do not set these values in the browser. The provider receives prompts and
+accessible source text; an administrator should select a trusted provider.
+The `/integrations/ai` gateway UI remains separate; when retaining it, route
+only `/integrations/ai-data/*` to this native server so its page and data can
+be migrated independently. No proprietary features or entitlements are enabled.
+
 ## Installation
 
 ```bash

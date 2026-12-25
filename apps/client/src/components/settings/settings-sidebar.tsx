@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Group, Text, ScrollArea, ActionIcon, Tooltip } from "@mantine/core";
+import { Group, Text, ScrollArea, ActionIcon } from "@mantine/core";
 import {
   IconUser,
   IconSettings,
@@ -24,10 +24,8 @@ import { useTranslation } from "react-i18next";
 import { isCloud } from "@/lib/config.ts";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useAtom } from "jotai";
-import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
-import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
-import { Feature } from "@/ee/features";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { entitlementAtom } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
 import {
   prefetchApiKeyManagement,
   prefetchApiKeys,
@@ -53,6 +51,7 @@ type DataItem = {
   icon: React.ElementType;
   path: string;
   feature?: string;
+  unavailable?: boolean;
   role?: "admin" | "owner";
   env?: "cloud" | "selfhosted";
   requiresInstalledIntegration?: boolean;
@@ -98,6 +97,7 @@ const groupedData: DataGroup[] = [
         path: "/settings/billing",
         role: "admin",
         env: "cloud",
+        unavailable: true,
       },
       {
         label: "Security & SSO",
@@ -120,6 +120,7 @@ const groupedData: DataGroup[] = [
         icon: IconSpeakerphone,
         path: "/settings/announcements",
         role: "admin",
+        unavailable: true,
       },
       {
         label: "Verified pages",
@@ -162,6 +163,7 @@ const groupedData: DataGroup[] = [
         label: "License & Edition",
         icon: IconKey,
         path: "/settings/license",
+        unavailable: true,
       },
     ],
   },
@@ -174,8 +176,6 @@ export default function SettingsSidebar() {
   const { goBack } = useSettingsNavigation();
   const { isAdmin, isOwner } = useUserRole();
   const [entitlements] = useAtom(entitlementAtom);
-  const [workspace] = useAtom(workspaceAtom);
-  const upgradeLabel = useUpgradeLabel();
   const [mobileSidebarOpened] = useAtom(mobileSidebarAtom);
   const toggleMobileSidebar = useToggleSidebar(mobileSidebarAtom);
 
@@ -193,26 +193,15 @@ export default function SettingsSidebar() {
     if (item.env === "selfhosted" && isCloud()) return false;
     if (item.role === "admin" && !isAdmin) return false;
     if (item.role === "owner" && !isOwner) return false;
+    if (item.unavailable || (item.feature && !hasFeature(item.feature))) return false;
     if (item.requiresInstalledIntegration && !installedIntegrations?.length) {
       return false;
     }
     return true;
   };
 
-  const isItemDisabled = (item: DataItem) => {
-    if (!item.feature) return false;
-    // a lapsed license must still reach the export switch to turn it off
-    if (
-      item.path === "/settings/security" &&
-      workspace?.settings?.export?.disabled
-    ) {
-      return false;
-    }
-    return !hasFeature(item.feature);
-  };
-
   const menuItems = groupedData.map((group) => {
-    if (group.heading === "System" && (!isAdmin || isCloud())) {
+    if (group.heading === "System" && (!isAdmin || isCloud() || !group.items.some(canShowItem))) {
       return null;
     }
 
@@ -268,34 +257,6 @@ export default function SettingsSidebar() {
               break;
             default:
               break;
-          }
-
-          const isDisabled = isItemDisabled(item);
-
-          if (isDisabled) {
-            return (
-              <Tooltip
-                key={item.label}
-                label={upgradeLabel}
-                position="right"
-                withArrow
-              >
-                <span
-                  className={classes.link}
-                  data-disabled
-                  role="link"
-                  aria-disabled="true"
-                  tabIndex={0}
-                  style={{
-                    opacity: 0.5,
-                    cursor: "not-allowed",
-                  }}
-                >
-                  <item.icon className={classes.linkIcon} stroke={2} />
-                  <span>{t(item.label)}</span>
-                </span>
-              </Tooltip>
-            );
           }
 
           return (

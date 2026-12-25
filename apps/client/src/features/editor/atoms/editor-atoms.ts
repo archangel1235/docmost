@@ -6,6 +6,7 @@ import { PageEditMode } from "@/features/user/types/user.types.ts";
 
 type PageEditorBinding = {
   pageId: string;
+  slugId?: string;
   editor: Editor;
   editable: boolean;
 };

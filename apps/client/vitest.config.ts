@@ -2,6 +2,10 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import * as path from 'path';
 
+const noWebStorage = process.allowedNodeEnvironmentFlags.has('--no-webstorage')
+  ? '--no-webstorage'
+  : '--no-experimental-webstorage';
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -16,7 +20,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // node's own localStorage hides jsdom's
-    execArgv: ['--no-webstorage'],
+    execArgv: [noWebStorage],
     globals: true,
     setupFiles: [],
   },

@@ -12,6 +12,7 @@ import { MediaGroup } from "./groups/media-group";
 import { QuickInsertsGroup } from "./groups/quick-inserts-group";
 import { MoreInsertsGroup } from "./groups/more-inserts-group";
 import { HistoryGroup } from "./groups/history-group";
+import { AskAiGroup } from "./groups/ask-ai-group";
 import classes from "./fixed-toolbar.module.css";
 import editorClasses from "@/features/editor/styles/editor.module.css";
 
@@ -82,6 +83,7 @@ function ToolbarControls({
       <MoreInsertsGroup editor={editor} templateMode={templateMode} />
       <div className={classes.divider} />
       <HistoryGroup editor={editor} state={state} />
+      {!templateMode && <AskAiGroup />}
     </>
   );
 }

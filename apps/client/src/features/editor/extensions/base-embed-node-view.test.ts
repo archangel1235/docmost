@@ -34,11 +34,17 @@ function mountEmbed() {
   const editor = new Editor({
     element: document.body.appendChild(document.createElement("div")),
     extensions: mainExtensions,
-    content: { type: "doc", content: [{ type: "base", attrs: { pageId: "base-1" } }] },
+    content: {
+      type: "doc",
+      content: [{ type: "base", attrs: { pageId: "base-1" } }],
+    },
   });
   editors.push(editor);
   const dom = editor.view.nodeDOM(0) as HTMLElement;
-  return { dom, nodeView: (dom as unknown as { pmViewDesc: ViewDesc }).pmViewDesc };
+  return {
+    dom,
+    nodeView: (dom as unknown as { pmViewDesc: ViewDesc }).pmViewDesc,
+  };
 }
 
 function child(parent: HTMLElement, attribute?: string) {
@@ -48,7 +54,16 @@ function child(parent: HTMLElement, attribute?: string) {
 }
 
 function mouseDownOn(target: Element) {
-  const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  const event = new MouseEvent("mousedown", {
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, "target", { value: target });
+  return event;
+}
+
+function eventOn(type: string, target: EventTarget | null) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(event, "target", { value: target });
   return event;
 }
@@ -62,4 +77,19 @@ it("keeps the editor out of presses on timeline bars and creatable tracks in a b
   expect(nodeView.stopEvent(mouseDownOn(label))).toBe(true);
   expect(nodeView.stopEvent(mouseDownOn(track))).toBe(true);
   expect(nodeView.stopEvent(mouseDownOn(elsewhere))).toBe(false);
+});
+
+it("keeps ordinary content interactions and non-press events with the editor", () => {
+  const { dom, nodeView } = mountEmbed();
+  const bar = child(dom, "data-timeline-bar");
+  const text = bar.appendChild(document.createTextNode("Timeline"));
+  const content = child(dom);
+  content.contentEditable = "true";
+  const track = child(dom, "data-timeline-creatable");
+
+  expect(nodeView.stopEvent(eventOn("pointerdown", text))).toBe(true);
+  expect(nodeView.stopEvent(eventOn("touchstart", track))).toBe(true);
+  expect(nodeView.stopEvent(eventOn("click", bar))).toBe(false);
+  expect(nodeView.stopEvent(eventOn("mousedown", content))).toBe(false);
+  expect(nodeView.stopEvent(eventOn("mousedown", null))).toBe(false);
 });

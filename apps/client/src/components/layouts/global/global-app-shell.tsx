@@ -11,20 +11,15 @@ import {
   sidebarWidthAtom,
 } from "@/components/layouts/global/hooks/atoms/sidebar-atom.ts";
 import { SpaceSidebar } from "@/features/space/components/sidebar/space-sidebar.tsx";
-import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
-
-const AiChatSidebar = lazyWithPrefetch(
-  () => import("@/ee/ai-chat/components/ai-chat-sidebar.tsx"),
-);
 import { AppHeader } from "@/components/layouts/global/app-header.tsx";
 import Aside from "@/components/layouts/global/aside.tsx";
 import classes from "./app-shell.module.css";
-import { useTrialEndAction } from "@/ee/hooks/use-trial-end-action.tsx";
-import AnnouncementBanners from "@/ee/announcement/components/announcement-banners.tsx";
+import { useTrialEndAction } from "@/features/community/compat";
+import { AnnouncementBanners } from "@/features/community/compat";
 import GlobalSidebar from "@/components/layouts/global/global-sidebar.tsx";
 import { ASIDE_PANEL_ID } from "@/hooks/use-toggle-aside.tsx";
-import { LicenseBar } from "@/ee/licence/components/license-bar.tsx";
-import { useLicenseReminder } from "@/ee/licence/hooks/use-license-reminder.ts";
+import { LicenseBar } from "@/features/community/compat";
+import { useLicenseReminder } from "@/features/community/compat";
 import { MAIN_CONTENT_ID, SkipToMain } from "@/components/ui/skip-to-main.tsx";
 
 export default function GlobalAppShell({
@@ -90,8 +85,10 @@ export default function GlobalAppShell({
   const isSpaceRoute = location.pathname.startsWith("/s/");
   const isAiRoute = location.pathname.startsWith("/ai");
   const isPageRoute = location.pathname.includes("/p/");
+  const isAiPane = asideTab === "chat" || asideTab === "editor";
+  const showAside = isPageRoute || isAiPane;
   const showGlobalSidebar = !isSpaceRoute && !isSettingsRoute && !isAiRoute;
-  const isMobileOverlayOpened = mobileOpened || (isPageRoute && isAsideOpen);
+  const isMobileOverlayOpened = mobileOpened || (showAside && isAsideOpen);
 
   const closeMobilePanels = () => {
     setMobileOpened(false);
@@ -122,7 +119,7 @@ export default function GlobalAppShell({
         },
       }}
       aside={
-        isPageRoute && {
+        showAside && {
           width: 350,
           breakpoint: "sm",
           collapsed: { mobile: !isAsideOpen, desktop: !isAsideOpen },
@@ -180,11 +177,7 @@ export default function GlobalAppShell({
               </>
             )}
             {isSettingsRoute && <SettingsSidebar />}
-            {isAiRoute && (
-              <React.Suspense fallback={null}>
-                <AiChatSidebar />
-              </React.Suspense>
-            )}
+            {isAiRoute && <GlobalSidebar />}
             {showGlobalSidebar && <GlobalSidebar />}
           </>
         )}
@@ -209,7 +202,7 @@ export default function GlobalAppShell({
         )}
       </AppShell.Main>
 
-      {isPageRoute && (
+      {showAside && (
         <AppShell.Aside
           id={ASIDE_PANEL_ID}
           tabIndex={-1}
@@ -223,9 +216,11 @@ export default function GlobalAppShell({
                 ? t("Table of contents")
                 : asideTab === "chat"
                   ? t("AI Chat")
-                  : asideTab === "details"
-                    ? t("Details")
-                    : undefined
+                  : asideTab === "editor"
+                    ? t("AI editor")
+                    : asideTab === "details"
+                      ? t("Details")
+                      : undefined
           }
         >
           {!sessionPending && <Aside />}

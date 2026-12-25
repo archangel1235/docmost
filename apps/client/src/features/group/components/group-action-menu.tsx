@@ -11,9 +11,9 @@ import EditGroupModal from "@/features/group/components/edit-group-modal.tsx";
 import { modals } from "@mantine/modals";
 import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
-import { GroupAccessModal } from "@/ee/access-overview/components/group-access-modal";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { GroupAccessModal } from "@/features/community/compat";
 import { IGroup } from "@/features/group/types/group.types.ts";
 
 interface GroupActionMenuProps {

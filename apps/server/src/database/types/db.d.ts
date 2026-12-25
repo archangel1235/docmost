@@ -752,6 +752,17 @@ export interface AiChatMessages {
   deletedAt: Timestamp | null;
 }
 
+export interface NativeAiHistory {
+  id: Generated<string>;
+  position: Generated<string>;
+  workspaceId: string;
+  userId: string;
+  pageId: string | null;
+  role: string;
+  content: string;
+  createdAt: Generated<Timestamp>;
+}
+
 export interface UserSessions {
   id: Generated<string>;
   userId: string;
@@ -847,6 +858,7 @@ export interface DiagramVersionCounters {
 }
 
 export interface DB {
+  nativeAiHistory: NativeAiHistory;
   deletedDiagramRevisions: DeletedDiagramRevisions;
   diagramDrafts: DiagramDrafts;
   diagramVersionCounters: DiagramVersionCounters;

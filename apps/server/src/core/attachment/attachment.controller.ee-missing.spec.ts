@@ -1,22 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 import { AttachmentController } from './attachment.controller';
 
-jest.mock(
-  '../../ee/template/services/template-access.service',
-  () => {
-    throw new Error('not bundled');
-  },
-  { virtual: true },
-);
-
-describe('AttachmentController without the EE template module', () => {
+describe('AttachmentController template access', () => {
   it('answers 404 for template uploads', async () => {
     const moduleRef = { get: jest.fn() };
-    const controller = new (AttachmentController as any)(
-      ...Array(13).fill({}),
-      moduleRef,
-      {},
-    );
+    const templateRepo = { findById: jest.fn().mockResolvedValue(undefined) };
+    const args = Array(16).fill({});
+    args[11] = templateRepo;
+    args[13] = moduleRef;
+    const controller = new (AttachmentController as any)(...args);
 
     await expect(
       controller.findEditableTemplate(

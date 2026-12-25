@@ -40,10 +40,10 @@ import {
 } from "@/components/icons";
 import { useTranslation } from "react-i18next";
 import { insertBaseEmbedBlock } from "@/features/editor/components/base-embed/insert-base-embed";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { useUpgradeLabel } from "@/features/community/compat";
+import { UpgradeBadge } from "@/features/community/compat";
 import { isBetaBaseForms } from "@/lib/config.ts";
 import { canInsertAtSelection } from "../fixed-toolbar.utils";
 

@@ -84,9 +84,8 @@ import { searchSpotlight } from "@/features/search/constants.ts";
 import { useEditorScroll } from "./hooks/use-editor-scroll";
 import { usePageYdoc } from "./hooks/use-page-ydoc";
 import { useDestroyEditorBeforeChildren } from "./hooks/use-destroy-editor-before-children";
-import { EditorAiMenu } from "@/ee/ai/components/editor/ai-menu/ai-menu";
-import { usePageEditMode, usePageSyncPermission } from "@/ee/page-verification/hooks/use-page-edit-mode";
-import { unlockedVerifiedPageIdAtom } from "@/ee/page-verification/atoms/page-edit-lock-atom";
+import { usePageEditMode, usePageSyncPermission } from "@/features/community/compat";
+import { unlockedVerifiedPageIdAtom } from "@/features/community/compat";
 import { EditorLinkMenu } from "@/features/editor/components/link/link-menu";
 import ColumnsMenu from "@/features/editor/components/columns/columns-menu.tsx";
 import { IntegrationPasteMenu } from "@/features/editor/components/integration-link/integration-paste-menu.tsx";
@@ -331,7 +330,7 @@ function CollabPageEditor({
   const [searchParams] = useSearchParams();
   const slugId = extractPageSlugId(pageSlug);
   const { editMode, isCheckingLock, retryingVerification } = usePageEditMode(pageId);
-  const canPublish = usePageSyncPermission(pageId);
+  const canPublish = usePageSyncPermission(pageId, editable);
   useLayoutEffect(() => getCollabSocket().bindRoom(provider, canPublish, cache), [pageId, provider, cache]);
   // Edits held back during a lock check go out as soon as it settles.
   useEffect(() => {
@@ -499,12 +498,12 @@ function CollabPageEditor({
 
     Object.assign(editor.storage, { pageId });
     editorRef.current = editor;
-    const binding = { pageId, editor, editable: canType };
+    const binding = { pageId, slugId, editor, editable: canType };
     setPageEditor(binding);
     return () => {
       setPageEditor((current) => (current === binding ? null : current));
     };
-  }, [editor, pageId, setPageEditor, showStatic, canType]);
+  }, [editor, pageId, slugId, setPageEditor, showStatic, canType]);
 
   const editorIsEditable = useEditorState({
     editor,
@@ -596,7 +595,6 @@ function CollabPageEditor({
         <MicrosoftFullscreenModal />
         {editor && canType && editorIsEditable && (
           <div>
-            <EditorAiMenu editor={editor} />
             <EditorLinkMenu editor={editor} />
             <EditorBubbleMenu editor={editor} />
             <TableMenu editor={editor} />

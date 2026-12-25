@@ -33,14 +33,13 @@ import { SpaceFilterMenu } from "@/features/space/components/space-filter-menu";
 import { CreatorFilterMenu } from "@/features/search/components/creator-filter-menu";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
 import { CheckboxMenuItem } from "@/components/ui/checkbox-menu-item";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { UpgradeBadge } from "@/features/community/compat";
+import { useUpgradeLabel } from "@/features/community/compat";
 import classes from "./search-spotlight-filters.module.css";
-import { useAtom } from "jotai";
-import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { LabelFilterMenu } from "./label-filter-menu";
+import { useAiOptions } from "@/features/ai/use-ai-options";
 
 interface SearchSpotlightFiltersProps {
   onFiltersChange?: (filters: any) => void;
@@ -76,7 +75,7 @@ export function SearchSpotlightFilters({
   const filterMenuTargetRef = useRef<HTMLButtonElement>(null);
   const [openedFilter, setOpenedFilter] = useState<string | null>(null);
   const [visibleFilters, setVisibleFilters] = useState<string[]>([]);
-  const [workspace] = useAtom(workspaceAtom);
+  const { data: aiOptions } = useAiOptions();
 
   const { data: spacesData } = useGetSpacesQuery({ limit: 100 });
   const { data: selectedSpace } = useUnlistedSpaceQuery(
@@ -188,7 +187,7 @@ export function SearchSpotlightFilters({
       scrollbarSize={5}
       classNames={{ content: classes.filtersContainer }}
     >
-      {workspace?.settings?.ai?.search === true && (
+      {aiOptions?.search === true && (
         <div
           style={{
             display: "flex",

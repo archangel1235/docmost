@@ -321,6 +321,72 @@ export class EnvironmentService {
     return this.getConfigValue('AI_DRIVER');
   }
 
+  getNativeAiConfig(): {
+    endpoint: string;
+    key: string;
+    deployment: string;
+    embeddingDeployment: string;
+    timeout: number;
+  } {
+    const driver = this.getAiDriver()?.toLowerCase();
+    const genericKey = this.getConfigValue('AI_API_KEY') || this.getOpenAiApiKey();
+    const genericEndpoint = this.getConfigValue('AI_API_URL') || this.getOpenAiApiUrl();
+    const azureKey = this.getConfigValue('AZURE_OPENAI_API_KEY');
+    const azureEndpoint = this.getConfigValue('AZURE_OPENAI_ENDPOINT');
+    const azureDeployment = this.getConfigValue('AZURE_OPENAI_DEPLOYMENT');
+    const azureEmbedding = this.getConfigValue('AZURE_OPENAI_EMBEDDING_DEPLOYMENT');
+    const hasAzure = !!(azureKey || azureEndpoint || azureDeployment || azureEmbedding);
+    const hasGeneric = !!(genericKey || genericEndpoint);
+    const genericDriver = driver === 'openai' || driver === 'openai-compatible';
+    const azureDriver = driver === 'azure' || driver === 'azure-openai';
+    const ambiguous = !driver && hasAzure && hasGeneric;
+    const unsupported = !!driver && !genericDriver && !azureDriver;
+    const useAzure = azureDriver || (!driver && hasAzure);
+    const endpoint =
+      ambiguous || unsupported
+        ? undefined
+        : useAzure
+          ? azureEndpoint
+          : genericEndpoint || 'https://api.openai.com/v1';
+    const key =
+      ambiguous || unsupported ? undefined : useAzure ? azureKey : genericKey;
+    const deployment =
+      ambiguous || unsupported
+        ? undefined
+        : useAzure
+          ? azureDeployment
+          : this.getAiChatModel();
+    const embeddingDeployment =
+      ambiguous || unsupported
+        ? undefined
+        : useAzure
+          ? azureEmbedding
+          : this.getAiEmbeddingModel();
+    const timeout = Number(this.getConfigValue('AI_TIMEOUT', '110000'));
+    return {
+      endpoint: endpoint ? this.nativeAiEndpoint(endpoint) : undefined,
+      key,
+      deployment,
+      embeddingDeployment,
+      timeout: Number.isFinite(timeout) && timeout > 0 ? timeout : 110000,
+    };
+  }
+
+  private nativeAiEndpoint(value: string): string | undefined {
+    try {
+      const url = new URL(value);
+      if (
+        !['https:', 'http:'].includes(url.protocol) ||
+        url.username ||
+        url.password
+      )
+        return undefined;
+      return url.href.replace(/\/+$/, '');
+    } catch {
+      return undefined;
+    }
+  }
+
   getAiEmbeddingModel(): string {
     return this.getConfigValue('AI_EMBEDDING_MODEL');
   }

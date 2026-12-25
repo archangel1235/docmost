@@ -47,7 +47,6 @@ import {
   generateRandomSuffixNumbers,
   diffAuditTrackedFields,
 } from '../../../common/helpers';
-import { isPageEmbeddingsTableExists } from '@docmost/db/helpers/helpers';
 import { CursorPaginationResult } from '@docmost/db/pagination/cursor-pagination';
 import { ShareRepo } from '@docmost/db/repos/share/share.repo';
 import { PublicSpaceRepo } from '@docmost/db/repos/public-space/public-space.repo';
@@ -342,6 +341,10 @@ export class WorkspaceService {
       }
     }
 
+    if (updateWorkspaceDto.enforceMfa === true) {
+      throw new ForbiddenException('MFA is not available in this build');
+    }
+
     if (updateWorkspaceDto.emailDomains) {
       const regex =
         /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/;
@@ -491,18 +494,6 @@ export class WorkspaceService {
       ) {
         before.trashRetentionDays = ws.trashRetentionDays;
         after.trashRetentionDays = updateWorkspaceDto.trashRetentionDays;
-      }
-    }
-
-    if (
-      updateWorkspaceDto.aiSearch &&
-      this.environmentService.getAiVectorDriver() !== 'turbopuffer'
-    ) {
-      const tableExists = await isPageEmbeddingsTableExists(this.db);
-      if (!tableExists) {
-        throw new BadRequestException(
-          'Failed to activate. Make sure pgvector postgres extension is installed.',
-        );
       }
     }
 
@@ -775,24 +766,6 @@ export class WorkspaceService {
         trx,
       );
     });
-
-    if (after.aiSearch === true) {
-      await this.aiQueue.add(QueueJob.WORKSPACE_CREATE_EMBEDDINGS, {
-        workspaceId,
-      });
-    } else if (after.aiSearch === false) {
-      const deleteJobId = `ai-search-disabled-${workspaceId}`;
-      await this.aiQueue.add(
-        QueueJob.WORKSPACE_DELETE_EMBEDDINGS,
-        { workspaceId },
-        {
-          jobId: deleteJobId,
-          delay: 24 * 60 * 60 * 1000,
-          removeOnComplete: true,
-          removeOnFail: true,
-        },
-      );
-    }
 
     const workspace = await this.workspaceRepo.findById(workspaceId, {
       withMemberCount: true,

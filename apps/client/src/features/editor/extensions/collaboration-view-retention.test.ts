@@ -5,6 +5,9 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 const runNode = promisify(execFile);
+const noWebStorage = process.allowedNodeEnvironmentFlags.has("--no-webstorage")
+  ? "--no-webstorage"
+  : "--no-experimental-webstorage";
 const fixture = fileURLToPath(
   new URL("./fixtures/collaboration-view-retention.cjs", import.meta.url),
 );
@@ -16,7 +19,7 @@ describe("collaboration view retention", () => {
       // A separate process allows real GC without references held by the test runner.
       const { stdout } = await runNode(
         process.execPath,
-        ["--no-webstorage", "--expose-gc", fixture, moduleLoader],
+        [noWebStorage, "--expose-gc", fixture, moduleLoader],
         { timeout: 10_000 },
       );
 

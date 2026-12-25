@@ -1,20 +1,23 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { SearchController } from './search.controller';
 
 describe('SearchController', () => {
   let controller: SearchController;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [SearchController],
-    }).compile();
-
-    controller = module.get<SearchController>(SearchController);
+  beforeEach(() => {
+    controller = new SearchController({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
   });
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('falls back to database search for an unavailable Typesense backend', async () => {
+    const search = { searchPage: jest.fn().mockResolvedValue({ items: [] }) };
+    const fallback = new SearchController(search as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const opts = { userId: 'u1', workspaceId: 'w1' };
+    await expect(fallback.searchTypesense({ query: 'hello', spaceId: undefined }, opts)).resolves.toEqual({ items: [] });
+    expect(search.searchPage).toHaveBeenCalledWith({ query: 'hello', spaceId: undefined }, opts);
   });
 });
 

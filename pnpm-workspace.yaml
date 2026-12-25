@@ -42,4 +42,5 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   nx: true
+  pnpm: true
   unrs-resolver: true

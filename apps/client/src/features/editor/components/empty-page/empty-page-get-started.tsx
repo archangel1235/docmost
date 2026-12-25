@@ -15,25 +15,25 @@ import { IconChartGantt } from "@/components/icons/icon-chart-gantt";
 import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
 import { ErrorBoundary } from "react-error-boundary";
-import { useConvertPageToBaseMutation } from "@/ee/base/queries/base-query";
-import type { BaseTemplate } from "@/ee/base/types/base.types";
+import { useConvertPageToBaseMutation } from "@/features/community/compat";
+import type { BaseTemplate } from "@/features/community/compat";
 import {
   pageEditorAtom,
   titleEditorAtom,
   yjsSyncedAtom,
 } from "@/features/editor/atoms/editor-atoms";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
-import { Feature } from "@/ee/features";
-import { ITemplate, type TemplateVariableValues } from "@/ee/template/types/template.types";
-import { applyTemplate } from "@/ee/template/services/template-service.ts";
-import { applyTemplateToPage } from "@/ee/template/template.utils";
+import { useHasFeature } from "@/features/community/compat";
+import { useUpgradeLabel } from "@/features/community/compat";
+import { UpgradeBadge } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { ITemplate, TemplateVariableValues } from "@/features/community/compat";
+import { applyTemplate } from "@/features/community/compat";
+import { applyTemplateToPage } from "@/features/community/compat";
 import { isBetaBaseForms } from "@/lib/config.ts";
 import classes from "./empty-page-get-started.module.css";
 
 const TemplatePickerModal = lazy(
-  () => import("@/ee/template/components/template-picker-modal"),
+  () => import("@/features/community/unavailable"),
 );
 
 type EmptyPageGetStartedProps = {

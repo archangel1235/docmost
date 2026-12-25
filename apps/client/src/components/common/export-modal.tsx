@@ -18,10 +18,10 @@ import { notifications } from "@mantine/notifications";
 import { exportSpace } from "@/features/space/services/space-service";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { useTranslation } from "react-i18next";
-import { Feature } from "@/ee/features";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { Feature } from "@/features/community/compat";
+import { useHasFeature } from "@/features/community/compat";
+import { useUpgradeLabel } from "@/features/community/compat";
+import { UpgradeBadge } from "@/features/community/compat";
 
 interface ExportModalProps {
   id: string;

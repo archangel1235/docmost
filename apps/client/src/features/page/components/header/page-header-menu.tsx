@@ -49,11 +49,8 @@ import MovePageModal from "@/features/page/components/move-page-modal.tsx";
 import PageAttachmentsModal from "@/features/attachments/components/page-attachments-modal.tsx";
 import PresentationModal from "@/features/editor/components/presentation/presentation-modal.tsx";
 import { useTimeAgo } from "@/hooks/use-time-ago.tsx";
-import { PageShareModal } from "@/ee/page-permission";
-import {
-  PageVerificationMenuItem,
-  PageVerificationModal,
-} from "@/ee/page-verification";
+import { PageShareModal } from "@/features/community/compat";
+import { PageVerificationMenuItem, PageVerificationModal } from "@/features/community/compat";
 import {
   useFavoriteIds,
   useAddFavoriteMutation,
@@ -64,8 +61,8 @@ import {
   useWatchPageMutation,
   useUnwatchPageMutation,
 } from "@/features/page/queries/watcher-query";
-import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
-import { usePrintBlockReason } from "@/ee/security/hooks/use-disable-print.ts";
+import { useExportDisabled } from "@/features/community/compat";
+import { usePrintBlockReason } from "@/features/community/compat";
 
 interface PageHeaderMenuProps {
   readOnly?: boolean;

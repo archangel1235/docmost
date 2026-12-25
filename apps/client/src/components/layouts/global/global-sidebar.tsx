@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ScrollArea, Text, Divider, Modal, UnstyledButton, Tooltip, Badge } from "@mantine/core";
+import { ScrollArea, Text, Divider, Modal, UnstyledButton, Badge } from "@mantine/core";
 import {
   IconHome,
   IconClock,
@@ -8,12 +8,13 @@ import {
   IconSettings,
   IconUserPlus,
   IconTemplate,
+  IconSparkles,
 } from "@tabler/icons-react";
 import { Link, useLocation } from "react-router-dom";
 import classes from "./global-sidebar.module.css";
 import { useTranslation } from "react-i18next";
-import { useAtom } from "jotai";
-import { mobileSidebarAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
+import { useAtom, useSetAtom } from "jotai";
+import { asideStateAtom, mobileSidebarAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
 import { useToggleSidebar } from "@/components/layouts/global/hooks/hooks/use-toggle-sidebar";
 import {
   prefetchFavorites,
@@ -23,15 +24,15 @@ import {
   prefetchSpace,
   prefetchSpacesPage,
 } from "@/features/space/queries/space-query";
-import { prefetchTemplates } from "@/ee/template/queries/template-query";
+import { prefetchTemplates } from "@/features/community/compat";
 import { getSpaceUrl } from "@/lib/config";
 import { useDisclosure } from "@mantine/hooks";
 import { WorkspaceInviteForm } from "@/features/workspace/components/members/components/workspace-invite-form";
 import { CustomAvatar } from "@/components/ui/custom-avatar";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { useAiOptions } from "@/features/ai/use-ai-options";
 
 export default function GlobalSidebar() {
   const { t } = useTranslation();
@@ -40,7 +41,8 @@ export default function GlobalSidebar() {
   const [mobileSidebarOpened] = useAtom(mobileSidebarAtom);
   const toggleMobileSidebar = useToggleSidebar(mobileSidebarAtom);
   const hasTemplates = useHasFeature(Feature.TEMPLATES);
-  const upgradeLabel = useUpgradeLabel();
+  const { data: aiOptions } = useAiOptions();
+  const setAside = useSetAtom(asideStateAtom);
   const mainNavItems = [
     { label: "Home", icon: IconHome, path: "/home" },
     {
@@ -88,25 +90,7 @@ export default function GlobalSidebar() {
     <div className={classes.navbar}>
       <ScrollArea w="100%" style={{ flex: 1 }}>
         <div className={classes.section}>
-          {mainNavItems.map((item) =>
-            item.disabled ? (
-              <Tooltip
-                key={item.label}
-                label={upgradeLabel}
-                position="right"
-                withArrow
-              >
-                <UnstyledButton
-                  className={classes.link}
-                  data-disabled
-                  aria-disabled="true"
-                  tabIndex={-1}
-                >
-                  <item.icon className={classes.linkIcon} stroke={2} />
-                  <span>{t(item.label)}</span>
-                </UnstyledButton>
-              </Tooltip>
-            ) : (
+          {mainNavItems.filter((item) => !item.disabled).map((item) => (
               <Link
                 key={item.label}
                 className={classes.link}
@@ -119,8 +103,14 @@ export default function GlobalSidebar() {
                 <item.icon className={classes.linkIcon} stroke={2} />
                 <span>{t(item.label)}</span>
               </Link>
-            ),
-          )}
+          ))}
+          {aiOptions && <UnstyledButton className={classes.link} onClick={() => {
+            setAside((state) => state.tab === "chat" && state.isAsideOpen ? { ...state, isAsideOpen: false } : { tab: "chat", isAsideOpen: true });
+            handleNavClick();
+          }}>
+            <IconSparkles className={classes.linkIcon} stroke={2} />
+            <span>{t("AI Chat")}</span>
+          </UnstyledButton>}
         </div>
 
         <Divider my="xs" />

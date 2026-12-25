@@ -1,19 +1,16 @@
 import { queryClient } from "@/main.tsx";
-import {
-  getBilling,
-  getBillingPlans,
-} from "@/ee/billing/services/billing-service.ts";
+import { getBilling, getBillingPlans } from "@/features/community/compat";
 import { getSpaces } from "@/features/space/services/space-service.ts";
 import { getGroups } from "@/features/group/services/group-service.ts";
 import { QueryParams } from "@/lib/types.ts";
 import { getWorkspaceMembers } from "@/features/workspace/services/workspace-service.ts";
-import { getLicenseInfo } from "@/ee/licence/services/license-service.ts";
-import { getSsoProviders } from "@/ee/security/services/security-service.ts";
+import { getLicenseInfo } from "@/features/community/compat";
+import { getSsoProviders } from "@/features/community/compat";
 import { getShares } from "@/features/share/services/share-service.ts";
-import { getApiKeys } from "@/ee/api-key";
-import { getAuditLogs } from "@/ee/audit/services/audit-service";
-import { getVerificationList } from "@/ee/page-verification/services/page-verification-service";
-import { getScimTokens } from "@/ee/scim/services/scim-token-service";
+import { getApiKeys } from "@/features/community/compat";
+import { getAuditLogs } from "@/features/community/compat";
+import { getVerificationList } from "@/features/community/compat";
+import { getScimTokens } from "@/features/community/compat";
 
 export const prefetchWorkspaceMembers = () => {
   const params: QueryParams = { limit: 100, query: "", status: "active" };

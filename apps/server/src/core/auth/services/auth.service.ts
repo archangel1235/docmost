@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -68,6 +69,7 @@ export class AuthService {
   async login(loginDto: LoginDto, workspaceId: string) {
     const user = await this.userRepo.findByEmail(loginDto.email, workspaceId, {
       includePassword: true,
+      includeUserMfa: true,
     });
 
     const errorMessage = 'Email or password does not match';
@@ -82,6 +84,10 @@ export class AuthService {
 
     if (!isPasswordMatch) {
       throw new UnauthorizedException(errorMessage);
+    }
+
+    if (user?.['mfa']?.isEnabled) {
+      throw new ForbiddenException('MFA is unavailable; password login is disabled');
     }
 
     throwIfEmailNotVerified({

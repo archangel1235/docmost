@@ -105,7 +105,7 @@ export class EnvironmentVariables {
 
   @IsOptional()
   @ValidateIf((obj) => obj.AI_DRIVER)
-  @IsIn(['openai', 'openai-compatible', 'gemini', 'ollama'])
+  @IsIn(['openai', 'openai-compatible', 'azure', 'azure-openai', 'gemini', 'ollama'])
   @IsString()
   AI_DRIVER: string;
 
@@ -159,15 +159,52 @@ export class EnvironmentVariables {
   @IsString()
   AI_EMBEDDING_SUPPORTS_MRL: string;
 
-  @ValidateIf((obj) => obj.AI_DRIVER)
+  @ValidateIf(
+    (obj) =>
+      obj.AI_DRIVER &&
+      !['azure', 'azure-openai'].includes(obj.AI_DRIVER) &&
+      !obj.AI_CHAT_MODEL,
+  )
   @IsString()
   @IsNotEmpty()
   AI_COMPLETION_MODEL: string;
 
   @IsOptional()
+  @IsString()
+  AI_API_KEY: string;
+
+  @IsOptional()
+  @IsString()
+  AZURE_OPENAI_API_KEY: string;
+
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_tld: false })
+  AZURE_OPENAI_ENDPOINT: string;
+
+  @IsOptional()
+  @IsString()
+  AZURE_OPENAI_DEPLOYMENT: string;
+
+  @IsOptional()
+  @IsString()
+  AZURE_OPENAI_EMBEDDING_DEPLOYMENT: string;
+
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_tld: false })
+  AI_API_URL: string;
+
+  @IsOptional()
+  @IsString()
+  AI_CHAT_MODEL: string;
+
+  @IsOptional()
+  @Matches(/^[1-9]\d*$/)
+  AI_TIMEOUT: string;
+
+  @IsOptional()
   @ValidateIf(
     (obj) =>
-      obj.AI_DRIVER && ['openai', 'openai-compatible'].includes(obj.AI_DRIVER),
+      obj.AI_DRIVER && ['openai', 'openai-compatible'].includes(obj.AI_DRIVER) && !obj.AI_API_KEY,
   )
   @IsString()
   @IsNotEmpty()
@@ -176,7 +213,7 @@ export class EnvironmentVariables {
   @IsOptional()
   @ValidateIf(
     (obj) =>
-      obj.AI_DRIVER === 'openai-compatible' ||
+      (obj.AI_DRIVER === 'openai-compatible' && !obj.AI_API_URL) ||
       (obj.AI_DRIVER === 'openai' && obj.OPENAI_API_URL),
   )
   @IsUrl({ protocols: ['http', 'https'], require_tld: false })

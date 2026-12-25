@@ -31,7 +31,7 @@ import {
   IWorkspace,
 } from "@/features/workspace/types/workspace.types.ts";
 import { ICurrentUser, IUser } from "@/features/user/types/user.types.ts";
-import { ILicenseInfo } from "@/ee/licence/types/license.types.ts";
+import { ILicenseInfo } from "@/features/community/compat";
 import { useTranslation } from "react-i18next";
 
 export function useWorkspaceQuery(): UseQueryResult<IWorkspace, Error> {

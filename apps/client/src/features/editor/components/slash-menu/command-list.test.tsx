@@ -2,7 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
+import { entitlementAtom } from "@/features/community/compat";
 import { insertBaseEmbedBlock } from "@/features/editor/components/base-embed/insert-base-embed";
 import CommandList from "./command-list";
 import { getSuggestionItems } from "./menu-items";
@@ -67,21 +67,18 @@ const renderTimeline = (features: string[]) => {
 };
 
 describe("slash menu timeline item", () => {
-  it("is disabled with the upgrade badge without the timeline feature", () => {
+  it("is disabled without the timeline feature", () => {
     const { option, command } = renderTimeline(["bases"]);
     expect(option.getAttribute("aria-disabled")).toBe("true");
-    expect(within(option).queryByText("Upgrade")).not.toBeNull();
+    expect(within(option).queryByText("Unavailable")).toBeNull();
     fireEvent.click(option);
     expect(command).not.toHaveBeenCalled();
   });
 
-  it("inserts a timeline base when both features are present", () => {
+  it("does not enable an unsupported timeline even when a stale cache lists features", () => {
     const { option } = renderTimeline(["bases", "bases:timeline"]);
-    expect(option.getAttribute("aria-disabled")).toBe("false");
+    expect(option.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(option);
-    expect(insertBaseEmbedBlock).toHaveBeenCalledWith(editor, {
-      range,
-      template: "timeline",
-    });
+    expect(insertBaseEmbedBlock).not.toHaveBeenCalled();
   });
 });

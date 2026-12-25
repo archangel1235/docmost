@@ -74,6 +74,10 @@ export default defineConfig(({ mode }) => {
           target: APP_URL,
           changeOrigin: false,
         },
+        "/integrations/ai-data": {
+          target: APP_URL,
+          changeOrigin: false,
+        },
         "/socket.io": {
           target: APP_URL,
           ws: true,

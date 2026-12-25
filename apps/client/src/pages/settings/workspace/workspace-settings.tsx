@@ -3,12 +3,12 @@ import WorkspaceNameForm from "@/features/workspace/components/settings/componen
 import WorkspaceIcon from "@/features/workspace/components/settings/components/workspace-icon.tsx";
 import { useTranslation } from "react-i18next";
 import { isBetaPublicSpaces, isCloud } from "@/lib/config.ts";
-import ManageHostname from "@/ee/components/manage-hostname.tsx";
+import { NoopComponent as ManageHostname } from "@/features/community/compat";
 import { Divider } from "@mantine/core";
-import AllowMemberTemplates from "@/ee/security/components/allow-member-templates.tsx";
+import { NoopComponent as AllowMemberTemplates } from "@/features/community/compat";
 import WorkspaceDefaultPageEditMode from "@/features/workspace/components/settings/components/workspace-default-page-edit-mode.tsx";
 import WorkspaceDefaultLanguage from "@/features/workspace/components/settings/components/workspace-default-language.tsx";
-import PersonalSpacesSetting from "@/ee/personal-space/components/personal-spaces-setting.tsx";
+import { NoopComponent as PersonalSpacesSetting } from "@/features/community/compat";
 import AllowPublicSpaces from "@/features/workspace/components/settings/components/allow-public-spaces.tsx";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import useUserRole from "@/hooks/use-user-role.tsx";

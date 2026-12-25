@@ -1,13 +1,11 @@
-import { useAtomValue } from "jotai";
-import { useNavigate } from "react-router-dom";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
-import ChatInput from "@/ee/ai-chat/components/chat-input";
-import type {
-  ChatAttachment,
-  PageMention,
-} from "@/ee/ai-chat/types/ai-chat.types";
+import { ChatInput } from "@/features/ai/chat-input";
+import { aiChatDraftsAtom, aiChatScope, asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
+type ChatAttachment = { id: string; [key: string]: any }; type PageMention = { id: string; [key: string]: any };
 import classes from "./home-ai-prompt.module.css";
+import { useAiOptions } from "@/features/ai/use-ai-options";
 
 export type HomeAiPromptInitialState = {
   initialContent: string;
@@ -17,24 +15,22 @@ export type HomeAiPromptInitialState = {
 
 export default function HomeAiPrompt() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const setAside = useSetAtom(asideStateAtom);
+  const setDrafts = useSetAtom(aiChatDraftsAtom);
   const workspace = useAtomValue(workspaceAtom);
+  const { data: aiOptions } = useAiOptions();
 
-  const aiChatEnabled = workspace?.settings?.ai?.chat === true;
+  const aiChatEnabled = aiOptions?.chat === true;
   if (!aiChatEnabled) return null;
 
   const handleSend = (
     content: string,
-    mentions: PageMention[],
+    _mentions: PageMention[],
     attachments: ChatAttachment[],
   ) => {
     if (!content.trim() && attachments.length === 0) return;
-    const state: HomeAiPromptInitialState = {
-      initialContent: content,
-      initialMentions: mentions,
-      initialAttachments: attachments,
-    };
-    navigate("/ai", { state });
+    setDrafts((drafts) => ({ ...drafts, [aiChatScope()]: content }));
+    setAside({ tab: "chat", isAsideOpen: true });
   };
 
   return (
@@ -51,7 +47,7 @@ export default function HomeAiPrompt() {
           isStreaming={false}
           onSend={handleSend}
           onStop={() => {}}
-          placeholder={t("Ask anything... Use @ to mention pages")}
+          placeholder={t("Ask anything...")}
           autofocus={false}
         />
       </div>

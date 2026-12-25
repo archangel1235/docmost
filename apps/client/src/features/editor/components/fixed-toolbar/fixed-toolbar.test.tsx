@@ -1,4 +1,5 @@
 import { MantineProvider } from "@mantine/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Editor, type JSONContent } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -13,7 +14,11 @@ import {
 } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pageEditorBindingAtom } from "@/features/editor/atoms/editor-atoms";
+import {
+  pageEditorBindingAtom,
+  showAiMenuAtom,
+} from "@/features/editor/atoms/editor-atoms";
+import { asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom";
 import { mainExtensions } from "@/features/editor/extensions/extensions";
 import { FixedToolbar, PageFormattingToolbar } from "./fixed-toolbar";
 
@@ -27,6 +32,7 @@ vi.mock("@/main.tsx", async () => {
 });
 
 const editors: Editor[] = [];
+let queryClient: QueryClient;
 
 function makeEditor(text: string) {
   const editor = new Editor({
@@ -39,6 +45,13 @@ function makeEditor(text: string) {
 }
 
 beforeEach(() => {
+  queryClient = new QueryClient();
+  queryClient.setQueryData(["community-ai-options"], {
+    search: false,
+    editor: true,
+    chat: false,
+    canManage: false,
+  });
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -49,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   editors.splice(0).forEach((editor) => editor.destroy());
+  queryClient.clear();
   vi.unstubAllGlobals();
 });
 
@@ -58,9 +72,11 @@ it("keeps every control visible and accepts commands only for the current editab
     second = makeEditor("Second");
   const view = (pageId: string) => (
     <MantineProvider env="test">
-      <Provider store={store}>
-        <PageFormattingToolbar pageId={pageId} />
-      </Provider>
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <PageFormattingToolbar pageId={pageId} />
+        </Provider>
+      </QueryClientProvider>
     </MantineProvider>
   );
   const bind = (pageId: string, editor: Editor, editable: boolean) =>
@@ -77,6 +93,7 @@ it("keeps every control visible and accepts commands only for the current editab
     );
   const initial = labels();
   expect(initial).toContain("Bold");
+  expect(initial).toContain("Ask AI");
   fireEvent.click(within(toolbar).getByRole("button", { name: "Normal text" }));
   expect(screen.getByRole("menu")).toBeTruthy();
 
@@ -102,6 +119,29 @@ it("keeps every control visible and accepts commands only for the current editab
   clickBold();
   expect(second.getHTML()).toBe("<p><strong>Second</strong></p>");
   expect(first.getHTML()).toBe("<p>First</p>");
+});
+
+it("opens the native editor pane from Ask AI without editing the selection", () => {
+  const store = createStore();
+  const editor = makeEditor("Selected");
+  store.set(pageEditorBindingAtom, { pageId: "page", editor, editable: true });
+  render(
+    <MantineProvider env="test">
+      <QueryClientProvider client={queryClient}>
+        <Provider store={store}>
+          <PageFormattingToolbar pageId="page" />
+        </Provider>
+      </QueryClientProvider>
+    </MantineProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Ask AI" }));
+  expect(store.get(showAiMenuAtom)).toBe(true);
+  expect(store.get(asideStateAtom)).toEqual({
+    tab: "editor",
+    isAsideOpen: true,
+  });
+  expect(editor.getHTML()).toBe("<p>Selected</p>");
 });
 
 describe("controls that can't apply to the selection", () => {
@@ -163,7 +203,9 @@ describe("controls that can't apply to the selection", () => {
   function showToolbar(editor: Editor) {
     render(
       <MantineProvider env="test">
-        <FixedToolbar editor={editor} withSpacer={false} />
+        <QueryClientProvider client={queryClient}>
+          <FixedToolbar editor={editor} withSpacer={false} />
+        </QueryClientProvider>
       </MantineProvider>,
     );
     return screen.getByRole("toolbar");
@@ -217,6 +259,20 @@ describe("controls that can't apply to the selection", () => {
     "Table",
   ];
 
+  it("hides Ask AI when disabled without hiding the normal toolbar controls", () => {
+    queryClient.setQueryData(["community-ai-options"], {
+      search: false,
+      editor: false,
+      chat: false,
+      canManage: false,
+    });
+    const toolbar = showToolbar(editorAt([paragraph("Text")], "Text"));
+    expect(
+      within(toolbar).queryByRole("button", { name: "Ask AI" }),
+    ).toBeNull();
+    expect(within(toolbar).getByRole("button", { name: "Bold" })).toBeTruthy();
+  });
+
   it("enables every control in a paragraph", () => {
     const toolbar = showToolbar(editorAt([paragraph("Text")], "Text"));
     expect(buttonStates(toolbar, controls)).toEqual(
@@ -226,7 +282,9 @@ describe("controls that can't apply to the selection", () => {
 
   it("disables formatting and inserts inside a code block", () => {
     const toolbar = showToolbar(editorAt([codeBlock], "Code"));
-    expect(buttonStates(toolbar, controls)).toEqual(allDisabled(controls, true));
+    expect(buttonStates(toolbar, controls)).toEqual(
+      allDisabled(controls, true),
+    );
     const menus = ["Code block", "More inline formatting", "More inserts"];
     expect(buttonStates(toolbar, menus)).toEqual(allDisabled(menus, false));
 

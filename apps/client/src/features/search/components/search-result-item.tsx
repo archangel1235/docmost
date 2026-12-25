@@ -24,11 +24,8 @@ import {
 import DOMPurify from "dompurify";
 import { useTranslation } from "react-i18next";
 import { timeAgo } from "@/lib/time.ts";
-import { VERIFIED_STATUSES } from "@/ee/page-verification/page-verification.constants";
-import {
-  getStatusCssColor,
-  getStatusLabel,
-} from "@/ee/page-verification/components/verification-status";
+import { VERIFIED_STATUSES } from "@/features/community/compat";
+import { getStatusCssColor, getStatusLabel } from "@/features/community/compat";
 
 interface SearchResultItemProps {
   result: IPageSearch | IAttachmentSearch;

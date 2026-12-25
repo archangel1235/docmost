@@ -10,9 +10,9 @@ import {
 import { useTranslation } from "react-i18next";
 import useUserRole from "@/hooks/use-user-role.tsx";
 import { useDisclosure } from "@mantine/hooks";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
-import { MemberAccessModal } from "@/ee/access-overview/components/member-access-modal";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { MemberAccessModal } from "@/features/community/compat";
 import { useMemberActions } from "@/features/workspace/hooks/use-member-actions.tsx";
 
 interface Props {

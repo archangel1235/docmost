@@ -50,7 +50,7 @@ export class SearchController {
     private readonly pageRepo: PageRepo,
     private readonly shareService: ShareService,
     private readonly shareRepo: ShareRepo,
-    private moduleRef: ModuleRef,
+    _moduleRef: ModuleRef,
     private readonly licenseCheckService: LicenseCheckService,
   ) {}
 
@@ -185,30 +185,7 @@ export class SearchController {
       publicPageIds?: string[];
     },
   ) {
-    const { userId, workspaceId, publicPageIds } = opts;
-    let TypesenseModule: any;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      TypesenseModule = require('./../../ee/typesense/services/page-search.service');
-
-      const PageSearchService = this.moduleRef.get(
-        TypesenseModule.PageSearchService,
-        {
-          strict: false,
-        },
-      );
-
-      return PageSearchService.searchPage(searchParams, {
-        userId: userId,
-        workspaceId,
-        publicPageIds,
-      });
-    } catch (err) {
-      this.logger.debug(
-        'Typesense module requested but enterprise module not bundled in this build',
-      );
-    }
-
-    throw new BadRequestException('Enterprise Typesense search module missing');
+    this.logger.debug('Typesense is unavailable; using database search');
+    return this.searchService.searchPage(searchParams, opts);
   }
 }

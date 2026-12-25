@@ -4,17 +4,18 @@
   "version": "0.98.2",
   "private": true,
   "scripts": {
-    "build": "nx run-many -t build",
+    "build": "node nx.cjs run-many -t build",
     "start": "pnpm --filter ./apps/server run start:prod",
     "collab": "pnpm --filter ./apps/server run collab:prod",
     "collab:dev": "pnpm --filter ./apps/server run collab:dev",
-    "server:build": "nx run server:build",
-    "client:build": "nx run client:build",
-    "editor-ext:build": "nx run @docmost/editor-ext:build",
-    "client:dev": "nx run client:dev",
-    "server:dev": "nx run server:start:dev",
-    "server:start": "nx run server:start:prod",
-    "email:dev": "nx run server:email:dev",
+    "server:build": "node nx.cjs run server:build",
+    "client:build": "node nx.cjs run client:build",
+    "editor-ext:build": "node nx.cjs run @docmost/editor-ext:build",
+    "base-formula:build": "node nx.cjs run @docmost/base-formula:build",
+    "client:dev": "node nx.cjs run client:dev",
+    "server:dev": "node nx.cjs run server:start:dev",
+    "server:start": "node nx.cjs run server:start:prod",
+    "email:dev": "node nx.cjs run server:email:dev",
     "dev": "pnpm concurrently -n \"frontend,backend\" -c \"cyan,green\" \"pnpm run client:dev\" \"pnpm run server:dev\"",
     "clean": "rm -rf apps/*/dist packages/*/dist apps/client/node_modules/.vite"
   },
@@ -86,7 +87,9 @@
     "@types/turndown": "5.0.6",
     "concurrently": "10.0.6",
     "nx": "23.3.0",
-    "tsx": "^4.21.0"
+    "pnpm": "12.21.0",
+    "tsx": "^4.21.0",
+    "typescript": "5.9.3"
   },
   "workspaces": {
     "packages": [

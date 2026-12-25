@@ -121,7 +121,9 @@ export class SearchService {
     }
 
     if (searchParams.spaceId && opts.userId) {
-      queryResults = queryResults.where('spaceId', '=', searchParams.spaceId);
+      queryResults = queryResults
+        .where('spaceId', '=', searchParams.spaceId)
+        .where('workspaceId', '=', opts.workspaceId);
     } else if (opts.userId && !searchParams.spaceId) {
       // only search spaces the user is a member of
       queryResults = queryResults

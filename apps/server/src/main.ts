@@ -13,6 +13,7 @@ import fastifyMultipart from '@fastify/multipart';
 import fastifyCookie from '@fastify/cookie';
 import { InternalLogFilter } from './common/logger/internal-log-filter';
 import { EnvironmentService } from './integrations/environment/environment.service';
+import { API_PREFIX_EXCLUDED_ROUTES } from './main-routing';
 import {
   overrideRequestIp,
   resolveFrameHeader,
@@ -51,17 +52,7 @@ async function bootstrap() {
   app.useLogger(app.get(PinoLogger));
 
   app.setGlobalPrefix('api', {
-    exclude: [
-      'robots.txt',
-      'share/:shareId/p/:pageSlug',
-      'mcp',
-      '.well-known/oauth-authorization-server',
-      '.well-known/oauth-protected-resource',
-      '.well-known/oauth-protected-resource/mcp',
-      'docs',
-      'docs/:spaceSlug',
-      'docs/:spaceSlug/:pageSlug',
-    ],
+    exclude: API_PREFIX_EXCLUDED_ROUTES,
   });
 
   const reflector = app.get(Reflector);

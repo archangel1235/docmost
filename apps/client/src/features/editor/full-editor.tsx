@@ -22,11 +22,7 @@ import { useAtom, useSetAtom } from "jotai";
 import { userAtom } from "@/features/user/atoms/current-user-atom.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
 import { UserProfilePopover } from "@/features/user/components/user-profile-popover";
-import {
-  PageVerificationBadge,
-  usePageEditLockSync,
-  usePageEditMode,
-} from "@/ee/page-verification";
+import { PageVerificationBadge, usePageEditLockSync, usePageEditMode } from "@/features/community/compat";
 import { useTranslation } from "react-i18next";
 import { IContributor } from "@/features/page/types/page.types.ts";
 import { PageEditMode } from "@/features/user/types/user.types.ts";

@@ -75,7 +75,7 @@ import { notifications } from "@mantine/notifications";
 import { isIntegrationInstalled } from "@/features/integration/utils/installed-integrations";
 import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-atoms";
 import { isCloud } from "@/lib/config";
-import { Feature } from "@/ee/features";
+import { Feature } from "@/features/community/compat";
 
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [

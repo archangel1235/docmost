@@ -12,7 +12,8 @@ vi.mock("@/features/page/queries/page-query", () => ({
 vi.mock("@/features/websocket/use-query-emit.ts", () => ({
   useQueryEmit: () => vi.fn(),
 }));
-vi.mock("@/ee/page-verification/hooks/use-page-edit-mode", () => ({
+vi.mock("@/features/community/compat", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/features/community/compat")>(),
   usePageEditMode: () => ({ editMode: "edit", isCheckingLock: false }),
 }));
 vi.mock("react-i18next", () => ({

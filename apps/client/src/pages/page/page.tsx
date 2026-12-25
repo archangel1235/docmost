@@ -17,16 +17,17 @@ import { EmptyState } from "@/components/ui/empty-state.tsx";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { Button } from "@mantine/core";
 import { ErrorBoundary } from "react-error-boundary";
-import { BasePageView } from "@/ee/base/components/base-view";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
+import { BasePageView } from "@/features/community/compat";
+import { DeletedPageBanner } from "@/features/page/trash/components/deleted-page-banner";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
 import { getPageTitle } from "@/features/page/page.utils";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
-import { useExportDisabled } from "@/ee/security/hooks/use-export-disabled.ts";
-import { useDisablePrint } from "@/ee/security/hooks/use-disable-print.ts";
+import { useExportDisabled } from "@/features/community/compat";
+import { useDisablePrint } from "@/features/community/compat";
 import { PageCover } from "@/features/page-cover/components/page-cover.tsx";
 import { PageFormattingToolbar } from "@/features/editor/components/fixed-toolbar/fixed-toolbar";
-import { usePageEditLockCheck } from "@/ee/page-verification/hooks/use-page-edit-mode";
+import { usePageEditLockCheck } from "@/features/community/compat";
 import {
   BaseLoadingTitle,
   PageLoadingContent,
@@ -81,7 +82,11 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
 
   // Keep above useCommentDeepLink so a deep link can reopen the aside.
   useEffect(() => {
-    setAsideState({ tab: "", isAsideOpen: false });
+    setAsideState((state) =>
+      state.tab === "chat" || state.tab === "editor"
+        ? state
+        : { tab: "", isAsideOpen: false },
+    );
   }, [page?.id, setAsideState]);
 
   useCommentDeepLink(page?.id);
@@ -119,6 +124,7 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
   }
 
   if (page?.isBase) {
+    if (page.deletedAt) return <DeletedPageBanner slugId={page.slugId} />;
     return (
       <div
         className="base-page-root"

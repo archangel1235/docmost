@@ -1,5 +1,15 @@
 # React + TypeScript + Vite
 
+## Community AI
+
+The native AI chat, document pane, editor actions, search answers and workspace
+settings use the Docmost server's same-origin `/integrations/ai-data` endpoints.
+Vite proxies this route alongside `/api` to `APP_URL` during development; no
+separate client-side gateway or credentials are required. The server enforces
+authentication, workspace options and document access. Document chat history is
+scoped to the resolved page ID. Editor actions preview generated Markdown and
+replace only the unchanged selected text after explicit confirmation.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

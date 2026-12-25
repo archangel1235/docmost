@@ -16,12 +16,10 @@ import {
 import classes from "./slash-menu.module.css";
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
-import { useAtomValue } from "jotai";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { entitlementAtom } from "@/ee/entitlement/entitlement-atom";
-import { Feature } from "@/ee/features";
-import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
-import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
+import { useUpgradeLabel } from "@/features/community/compat";
+import { UpgradeBadge } from "@/features/community/compat";
 
 const CommandList = ({
   items,
@@ -41,15 +39,13 @@ const CommandList = ({
   const [selectionAnnouncement, setSelectionAnnouncement] = useState("");
 
   const hasBases = useHasFeature(Feature.BASES);
-  const entitlements = useAtomValue(entitlementAtom);
   const upgradeLabel = useUpgradeLabel();
   // Without the bases entitlement the item stays visible but inert; an
   // expired license the client can't detect falls through to a handled
   // create failure.
   const isItemDisabled = (item: SlashMenuItemType) =>
     (!hasBases && item.requiresBases === true) ||
-    (!!item.requiresFeature &&
-      !entitlements?.features?.includes(item.requiresFeature));
+    !!item.requiresFeature;
 
   const flatItems = useMemo(() => {
     return Object.values(items).flat();
@@ -62,7 +58,7 @@ const CommandList = ({
         command(item);
       }
     },
-    [command, flatItems, hasBases, entitlements],
+    [command, flatItems, hasBases],
   );
 
   useEffect(() => {

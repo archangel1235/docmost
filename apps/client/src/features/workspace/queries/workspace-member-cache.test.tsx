@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { ICurrentUser } from "@/features/user/types/user.types";
-import type { ILicenseInfo } from "@/ee/licence/types/license.types";
+import type { ILicenseInfo } from "@/features/community/compat";
 import {
   activateWorkspaceMember,
   deactivateWorkspaceMember,

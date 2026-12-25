@@ -8,8 +8,8 @@ import {
   IPageSearch,
   IPageSearchParams,
 } from "@/features/search/types/search.types";
-import { useHasFeature } from "@/ee/hooks/use-feature";
-import { Feature } from "@/ee/features";
+import { useHasFeature } from "@/features/community/compat";
+import { Feature } from "@/features/community/compat";
 
 export type UnifiedSearchResult = IPageSearch | IAttachmentSearch;
 
