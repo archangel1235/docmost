@@ -1,6 +1,7 @@
 import { CanActivate, ForbiddenException, Injectable } from '@nestjs/common';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
 import { EnvironmentService } from '../../../integrations/environment/environment.service';
+import { validateSsoEnforcement } from '../auth.util';
 
 @Injectable()
 export class SetupGuard implements CanActivate {
@@ -10,6 +11,7 @@ export class SetupGuard implements CanActivate {
   ) {}
 
   async canActivate(): Promise<boolean> {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     if (this.environmentService.isCloud()) {
       return false;
     }

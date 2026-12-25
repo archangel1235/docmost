@@ -62,6 +62,13 @@ export class EnvironmentVariables {
   CLOUD: boolean;
 
   @IsOptional()
+  @IsString()
+  @Matches(/^\s*(true|false)?\s*$/i, {
+    message: 'COMMUNITY_GOOGLE_ONLY must be true or false',
+  })
+  COMMUNITY_GOOGLE_ONLY: string;
+
+  @IsOptional()
   @IsUrl(
     { protocols: [], require_tld: true },
     {

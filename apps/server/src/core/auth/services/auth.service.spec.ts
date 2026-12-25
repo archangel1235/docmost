@@ -29,8 +29,9 @@ describe('AuthService', () => {
   const signup = { signup: jest.fn(), initialSetup: jest.fn() };
   const tokens = { generateCollabToken: jest.fn() };
   const sessions = { createSessionAndToken: jest.fn() };
-  const users = { findByEmail: jest.fn(), updateLastLogin: jest.fn() };
-  const environment = { isCloud: jest.fn(), getAppSecret: jest.fn() };
+  const users = { findByEmail: jest.fn(), updateLastLogin: jest.fn(), findById: jest.fn() };
+  const userTokens = { findById: jest.fn() };
+  const environment = { isCloud: jest.fn(), getAppSecret: jest.fn(), isCommunityGoogleOnly: jest.fn() };
   const audit = { setActorId: jest.fn(), log: jest.fn() };
 
   beforeAll(async () => {
@@ -52,6 +53,7 @@ describe('AuthService', () => {
     sessions.createSessionAndToken.mockResolvedValue('native-token');
     environment.isCloud.mockReturnValue(false);
     environment.getAppSecret.mockReturnValue('test-app-secret');
+    environment.isCommunityGoogleOnly.mockReturnValue(false);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -60,7 +62,7 @@ describe('AuthService', () => {
         { provide: SessionService, useValue: sessions },
         { provide: UserSessionRepo, useValue: {} },
         { provide: UserRepo, useValue: users },
-        { provide: UserTokenRepo, useValue: {} },
+        { provide: UserTokenRepo, useValue: userTokens },
         { provide: MailService, useValue: {} },
         { provide: DomainService, useValue: {} },
         { provide: EnvironmentService, useValue: environment },
@@ -177,5 +179,46 @@ describe('AuthService', () => {
       .resolves.toEqual({ workspace, authToken: 'native-token' });
     expect(sessions.createSessionAndToken).toHaveBeenNthCalledWith(1, user);
     expect(sessions.createSessionAndToken).toHaveBeenNthCalledWith(2, user);
+  });
+
+  it('blocks password and recovery entry points in Google-only mode, but still issues the Google native session', async () => {
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
+    const registration = { email: login.email, password: login.password, name: 'Owner' };
+    const sso = 'This workspace has enforced SSO login.';
+
+    await expect(service.login(login, workspace.id)).rejects.toThrow(sso);
+    await expect(service.register(registration, workspace.id)).rejects.toThrow(sso);
+    await expect(service.setup({ ...registration, workspaceName: 'Workspace' })).rejects.toThrow(sso);
+    await expect(service.forgotPassword({ email: login.email }, workspace)).rejects.toThrow(sso);
+    await expect(service.passwordReset({ token: 'reset', newPassword: 'new-password' }, workspace)).rejects.toThrow(sso);
+    await expect(service.verifyUserToken({ token: 'reset', type: 'forgot-password' } as any, workspace.id)).rejects.toThrow(sso);
+    await expect(service.changePassword({ oldPassword: login.password, newPassword: 'new-password' }, user.id, workspace.id)).rejects.toThrow(sso);
+
+    expect(signup.signup).not.toHaveBeenCalled();
+    expect(signup.initialSetup).not.toHaveBeenCalled();
+    expect(users.findByEmail).not.toHaveBeenCalled();
+    expect(users.findById).not.toHaveBeenCalled();
+    expect(userTokens.findById).not.toHaveBeenCalled();
+    expect(sessions.createSessionAndToken).not.toHaveBeenCalled();
+
+    user.password = undefined;
+    await expect(service.loginWithGoogleOwner(login.email, workspace)).resolves.toBe('native-token');
+    expect(users.findByEmail).toHaveBeenCalledWith(login.email, workspace.id, { includeUserMfa: true });
+    expect(sessions.createSessionAndToken).toHaveBeenCalledWith(user);
+  });
+
+  it('blocks direct signup and initial setup before accessing user or workspace repositories', async () => {
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
+    const workspaceRepo = { findById: jest.fn() };
+    const signupService = new SignupService(
+      users as any, workspaceRepo as any, {} as any, {} as any, {} as any, audit as any, environment as any,
+    );
+    const registration = { email: login.email, password: login.password, name: 'Owner' };
+    await expect(signupService.signup(registration, workspace.id)).rejects.toThrow('This workspace has enforced SSO login.');
+    await expect(signupService.initialSetup({ ...registration, workspaceName: 'Workspace' }))
+      .rejects.toThrow('This workspace has enforced SSO login.');
+    expect(users.findByEmail).not.toHaveBeenCalled();
+    expect(workspaceRepo.findById).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
   });
 });

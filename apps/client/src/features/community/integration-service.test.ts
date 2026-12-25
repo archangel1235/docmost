@@ -49,8 +49,16 @@ describe("native integration contracts", () => {
       expect(pattern.test(path), path).toBe(false);
   });
   it("uses unwrapped health, workspace options, and personal-space shapes", async () => {
-    const fetch = response({ status: "ok", googleConfigured: true });
-    expect(await getHealth()).toEqual({ status: "ok", googleConfigured: true });
+    const fetch = response({
+      status: "ok",
+      googleConfigured: true,
+      googleOnly: true,
+    });
+    expect(await getHealth()).toEqual({
+      status: "ok",
+      googleConfigured: true,
+      googleOnly: true,
+    });
     await getWorkspaceOptions();
     await setWorkspaceOption("templates", false);
     await getPersonalSpace();

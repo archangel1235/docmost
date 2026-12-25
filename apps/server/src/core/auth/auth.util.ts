@@ -33,8 +33,26 @@ export function throwIfEmailNotVerified(opts: {
   });
 }
 
-export function validateSsoEnforcement(workspace: Workspace) {
-  if (workspace.enforceSso) {
+export function isSsoEnforced(
+  workspace: Pick<Workspace, 'enforceSso'> | undefined,
+  googleOnly = false,
+): boolean {
+  return googleOnly || workspace?.enforceSso === true;
+}
+
+export function withEffectiveSso<T extends Pick<Workspace, 'enforceSso'>>(
+  workspace: T,
+  googleOnly = false,
+): T {
+  if (!googleOnly || workspace.enforceSso) return workspace;
+  return { ...workspace, enforceSso: true };
+}
+
+export function validateSsoEnforcement(
+  workspace?: Pick<Workspace, 'enforceSso'>,
+  googleOnly = false,
+) {
+  if (isSsoEnforced(workspace, googleOnly)) {
     throw new BadRequestException('This workspace has enforced SSO login.');
   }
 }

@@ -2,6 +2,7 @@ import { Injectable, NestMiddleware, NotFoundException } from '@nestjs/common';
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { WorkspaceRepo } from '@docmost/db/repos/workspace/workspace.repo';
+import { withEffectiveSso } from '../../core/auth/auth.util';
 
 @Injectable()
 export class DomainMiddleware implements NestMiddleware {
@@ -24,7 +25,10 @@ export class DomainMiddleware implements NestMiddleware {
 
       // TODO: unify
       (req as any).workspaceId = workspace.id;
-      (req as any).workspace = workspace;
+      (req as any).workspace = withEffectiveSso(
+        workspace,
+        this.environmentService.isCommunityGoogleOnly?.(),
+      );
     } else if (this.environmentService.isCloud()) {
       const header = req.headers.host;
       const subdomain = header.split('.')[0];
@@ -37,7 +41,10 @@ export class DomainMiddleware implements NestMiddleware {
       }
 
       (req as any).workspaceId = workspace.id;
-      (req as any).workspace = workspace;
+      (req as any).workspace = withEffectiveSso(
+        workspace,
+        this.environmentService.isCommunityGoogleOnly?.(),
+      );
     }
 
     next();

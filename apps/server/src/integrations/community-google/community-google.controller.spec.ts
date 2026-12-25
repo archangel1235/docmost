@@ -21,12 +21,14 @@ describe('Community Google routes', () => {
     isHttps: () => true,
     getAppUrl: () => 'https://docs.example.com',
     getCookieExpiresIn: () => new Date('2030-01-01T00:00:00Z'),
+    isCommunityGoogleOnly: jest.fn(),
   };
   const fetchMock = proxyFetch as jest.Mock;
 
   beforeEach(async () => {
     jest.clearAllMocks();
     store = new Map();
+    environment.isCommunityGoogleOnly.mockReturnValue(false);
     config = {
       COMMUNITY_GOOGLE_CLIENT_ID: 'id',
       COMMUNITY_GOOGLE_CLIENT_SECRET: 'secret',
@@ -87,10 +89,11 @@ describe('Community Google routes', () => {
   it('serves health as raw JSON at the gateway path and includes required static exclusions', async () => {
     const result = await app.inject({ method: 'GET', url: '/integrations/health' });
     expect(result.statusCode).toBe(200);
-    expect(result.json()).toEqual({ status: 'ok', googleConfigured: true });
+    expect(result.json()).toEqual({ status: 'ok', googleConfigured: true, googleOnly: false });
     config.COMMUNITY_GOOGLE_CLIENT_SECRET = '';
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
     const disabled = await app.inject({ method: 'GET', url: '/integrations/health' });
-    expect(disabled.json()).toEqual({ status: 'ok', googleConfigured: false });
+    expect(disabled.json()).toEqual({ status: 'ok', googleConfigured: false, googleOnly: true });
     expect(API_PREFIX_EXCLUDED_ROUTES).toEqual(expect.arrayContaining([
       'integrations/google/login', 'integrations/google/callback', 'integrations/health',
       'integrations/personal-space', 'integrations/template-data', 'integrations/template-data/:id',
@@ -102,6 +105,7 @@ describe('Community Google routes', () => {
   });
 
   it('redirects to Google, validates CSRF, and issues only native session cookies', async () => {
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
     const login = await app.inject({ method: 'GET', url: '/integrations/google/login', headers: { 'x-forwarded-proto': 'https' } });
     expect(login.statusCode).toBe(302);
     const redirect = new URL(login.headers.location!);
@@ -143,6 +147,7 @@ describe('Community Google routes', () => {
   });
 
   it('rejects insecure and unconfigured entry points', async () => {
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
     const insecure = await app.inject({ method: 'GET', url: '/integrations/google/login' });
     expect(insecure.statusCode).toBe(400);
     expect(insecure.cookies).toEqual([]);

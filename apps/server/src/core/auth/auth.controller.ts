@@ -57,7 +57,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
     @Body() loginInput: LoginDto,
   ) {
-    validateSsoEnforcement(workspace);
+    validateSsoEnforcement(workspace, this.environmentService.isCommunityGoogleOnly?.());
 
     if (workspace.enforceMfa) {
       throw new ForbiddenException('MFA is unavailable; password login is disabled');
@@ -74,6 +74,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
     @Body() createAdminUserDto: CreateAdminUserDto,
   ) {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const { workspace, authToken } =
       await this.authService.setup(createAdminUserDto);
 
@@ -91,6 +92,7 @@ export class AuthController {
     @AuthWorkspace() workspace: Workspace,
     @Req() req: FastifyRequest,
   ) {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const currentSessionId = (req.raw as any).sessionId;
     return this.authService.changePassword(
       dto,
@@ -106,7 +108,7 @@ export class AuthController {
     @Body() forgotPasswordDto: ForgotPasswordDto,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    validateSsoEnforcement(workspace);
+    validateSsoEnforcement(workspace, this.environmentService.isCommunityGoogleOnly?.());
     return this.authService.forgotPassword(forgotPasswordDto, workspace);
   }
 
@@ -117,7 +119,7 @@ export class AuthController {
     @Body() passwordResetDto: PasswordResetDto,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    validateSsoEnforcement(workspace);
+    validateSsoEnforcement(workspace, this.environmentService.isCommunityGoogleOnly?.());
     const result = await this.authService.passwordReset(
       passwordResetDto,
       workspace,
@@ -142,7 +144,7 @@ export class AuthController {
     @Body() verifyUserTokenDto: VerifyUserTokenDto,
     @AuthWorkspace() workspace: Workspace,
   ) {
-    validateSsoEnforcement(workspace);
+    validateSsoEnforcement(workspace, this.environmentService.isCommunityGoogleOnly?.());
     return this.authService.verifyUserToken(verifyUserTokenDto, workspace.id);
   }
 

@@ -62,6 +62,31 @@ describe('EnvironmentService', () => {
     expect(createService({ DRAWIO_URL: '' }).getDrawioUrl()).toBeUndefined();
   });
 
+  it('enables Google-only login only when explicitly configured', () => {
+    expect(createService({}).isCommunityGoogleOnly()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: 'false' }).isCommunityGoogleOnly()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: '' }).isCommunityGoogleOnly()).toBe(false);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: 'true' }).isCommunityGoogleOnly()).toBe(true);
+    expect(createService({ COMMUNITY_GOOGLE_ONLY: 'TRUE' }).isCommunityGoogleOnly()).toBe(true);
+  });
+
+  it('validates the Google-only opt-in without silently accepting misspelled values', () => {
+    const required = {
+      DATABASE_URL: 'postgres://localhost/docmost',
+      REDIS_URL: 'redis://localhost:6379',
+      APP_SECRET: 'a'.repeat(32),
+    };
+    const validate = (value?: string) => validateSync(plainToInstance(EnvironmentVariables, {
+      ...required, ...(value === undefined ? {} : { COMMUNITY_GOOGLE_ONLY: value }),
+    }));
+    for (const value of [undefined, '', 'true', 'false', 'TRUE', ' true ']) {
+      expect(validate(value)).toEqual([]);
+    }
+    expect(validate('tru')).toEqual([
+      expect.objectContaining({ property: 'COMMUNITY_GOOGLE_ONLY' }),
+    ]);
+  });
+
   describe('getNativeAiConfig', () => {
     const azure = {
       AZURE_OPENAI_API_KEY: 'azure-key',

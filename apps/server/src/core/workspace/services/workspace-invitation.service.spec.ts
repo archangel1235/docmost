@@ -18,6 +18,7 @@ const WORKSPACE = { id: 'ws_1', hostname: 'acme' } as any;
 function buildService(
   invitation?: Record<string, unknown>,
   insertedRow?: Record<string, unknown>,
+  googleOnly = false,
 ) {
   const queries: CompiledQuery[] = [];
   const driver = new DummyDriver();
@@ -48,7 +49,7 @@ function buildService(
       if (event.level === 'query') queries.push(event.query);
     },
   });
-  const userRepo = { findById: jest.fn().mockResolvedValue({ name: 'Grace' }) };
+  const userRepo = { findById: jest.fn().mockResolvedValue({ name: 'Grace' }), insertUser: jest.fn() };
   const domainService = { getUrl: () => 'https://acme.example.com' };
   const auditService = { log: jest.fn() };
   const mailService = { sendToQueue: jest.fn() };
@@ -65,11 +66,11 @@ function buildService(
     {} as any,
     db as any,
     {} as any,
-    {} as any,
+    { isCommunityGoogleOnly: () => googleOnly } as any,
     auditService as any,
     workspaceSeatService as any,
   );
-  return { service, queries, auditService, mailService, workspaceSeatService };
+  return { service, queries, auditService, mailService, workspaceSeatService, userRepo };
 }
 
 function collectText(node: any): string {
@@ -105,6 +106,20 @@ function expectSevenDaysAhead(value: unknown) {
 }
 
 describe('WorkspaceInvitationService expiry', () => {
+  it('reports effective SSO and refuses invitation registration without touching seats or users', async () => {
+    const { service, queries, userRepo, workspaceSeatService } = buildService(liveInvitation(), undefined, true);
+    const workspace = { ...WORKSPACE, enforceSso: false };
+    await expect(service.getInvitationById('inv_1', workspace)).resolves.toMatchObject({ enforceSso: true });
+    expect(workspace.enforceSso).toBe(false);
+    const before = queries.length;
+    await expect(service.acceptInvitation({
+      invitationId: 'inv_1', token: 'invite-token', name: 'Ada', password: 'correct-horse',
+    }, workspace)).rejects.toThrow('This workspace has enforced SSO login.');
+    expect(queries).toHaveLength(before);
+    expect(workspaceSeatService.assertSeatForNewMember).not.toHaveBeenCalled();
+    expect(userRepo.insertUser).not.toHaveBeenCalled();
+  });
+
   it('refuses to accept an expired invitation even with the right token', async () => {
     const { service } = buildService(expiredInvitation());
 

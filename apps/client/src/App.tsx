@@ -13,6 +13,7 @@ import { useTrackOrigin } from "@/hooks/use-track-origin";
 import { AnnouncementBanners } from "@/features/community/compat";
 import { IntegrationSettings } from "@/features/community/integration-settings";
 import { useSearchParams } from "react-router-dom";
+import { GoogleOnlyAuthGate } from "@/features/auth/components/google-only-auth";
 
 
 const SetupWorkspace = lazyWithPrefetch(() => import("@/pages/auth/setup-workspace.tsx"));
@@ -129,9 +130,10 @@ export default function App() {
         <Route element={<WorkspaceLocaleLayout />}>
           <Route path={"/login"} element={<LoginPage />} />
           <Route path={"/sso/error"} element={<SsoError />} />
-          <Route path={"/invites/:invitationId"} element={<InviteSignup />} />
-          <Route path={"/forgot-password"} element={<ForgotPassword />} />
-          <Route path={"/password-reset"} element={<PasswordReset />} />
+          <Route path={"/signup"} element={<GoogleOnlyAuthGate><Error404 /></GoogleOnlyAuthGate>} />
+          <Route path={"/invites/:invitationId"} element={<GoogleOnlyAuthGate><InviteSignup /></GoogleOnlyAuthGate>} />
+          <Route path={"/forgot-password"} element={<GoogleOnlyAuthGate><ForgotPassword /></GoogleOnlyAuthGate>} />
+          <Route path={"/password-reset"} element={<GoogleOnlyAuthGate><PasswordReset /></GoogleOnlyAuthGate>} />
           <Route path={"/login/mfa"} element={<MfaChallengePage />} />
           <Route
             path={"/login/mfa/setup"}

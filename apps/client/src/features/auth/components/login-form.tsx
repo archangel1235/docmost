@@ -11,6 +11,7 @@ import {
   Box,
   Anchor,
   Group,
+  Loader,
 } from "@mantine/core";
 import classes from "./auth.module.css";
 import { useRedirectIfAuthenticated } from "@/features/auth/hooks/use-redirect-if-authenticated.ts";
@@ -18,10 +19,11 @@ import { Link } from "react-router-dom";
 import APP_ROUTE from "@/lib/app-route.ts";
 import { useTranslation } from "react-i18next";
 import { GoogleSignIn } from "@/features/community/google-sign-in";
-import { useWorkspacePublicDataQuery } from "@/features/workspace/queries/workspace-query.ts";
 import { Error404 } from "@/components/ui/error-404.tsx";
 import React from "react";
 import { AuthLayout } from "./auth-layout.tsx";
+import { AuthAvailability } from "./google-only-auth";
+import { useGoogleOnlyAuth } from "../hooks/use-google-only-auth";
 
 const formSchema = z.object({
   email: z
@@ -35,12 +37,7 @@ export function LoginForm() {
   const { t } = useTranslation();
   const { signIn, isLoading } = useAuth();
   useRedirectIfAuthenticated();
-  const {
-    data,
-    isLoading: isDataLoading,
-    isError,
-    error,
-  } = useWorkspacePublicDataQuery();
+  const { googleOnly, passwordAllowed, workspace, health, notFound, unavailable } = useGoogleOnlyAuth();
 
   const form = useForm<FormValues>({
     validate: zod4Resolver(formSchema),
@@ -61,11 +58,7 @@ export function LoginForm() {
     }
   }
 
-  if (isDataLoading) {
-   return null;
-  }
-
-  if (isError && error?.["response"]?.status === 404) {
+  if (notFound && !health.isPending && !health.isLoading) {
     return <Error404 />;
   }
 
@@ -77,9 +70,19 @@ export function LoginForm() {
             {t("Login")}
           </Title>
 
-          <GoogleSignIn />
+          {(((workspace.isPending || workspace.isLoading) && !googleOnly) || (notFound && (health.isPending || health.isLoading))) && (
+            <Loader size="sm" aria-label="Loading sign-in options" />
+          )}
 
-          {!data?.enforceSso && (
+          {(googleOnly || (!workspace.isPending && !workspace.isLoading)) && (
+            <GoogleSignIn googleOnly={googleOnly} showDivider={passwordAllowed} />
+          )}
+
+          {unavailable && (
+            <AuthAvailability onRetry={() => void workspace.refetch()} />
+          )}
+
+          {passwordAllowed && (
             <>
               <form onSubmit={form.onSubmit(onSubmit, handleValidationFailure)}>
                 <TextInput

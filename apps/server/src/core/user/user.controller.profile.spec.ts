@@ -63,4 +63,20 @@ describe('UserController profile routes', () => {
     }
     expect(Reflect.getMetadata(OAUTH_SCOPE_KEY, UserController)).toBeUndefined();
   });
+
+  it('reports effective Google-only SSO in the current-user workspace without mutating it', async () => {
+    const stored = { id: 'ws1', enforceSso: false } as Workspace;
+    const user = viewerWithRole('owner');
+    const controller = new UserController(
+      {} as any,
+      { getActiveUserCount: jest.fn().mockResolvedValue(1) } as any,
+      {} as any,
+      new WorkspaceAbilityFactory(),
+      { isCommunityGoogleOnly: () => true } as any,
+    );
+    await expect(controller.getUserInfo(user, stored)).resolves.toEqual({
+      user, workspace: { id: 'ws1', enforceSso: true, memberCount: 1 },
+    });
+    expect(stored.enforceSso).toBe(false);
+  });
 });

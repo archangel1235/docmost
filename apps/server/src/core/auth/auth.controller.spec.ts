@@ -11,17 +11,27 @@ import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import { SessionService } from '../session/session.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './services/auth.service';
+import { SetupGuard } from './guards/setup.guard';
 
 describe('AuthController', () => {
   let controller: AuthController;
   const expires = new Date('2030-01-01T00:00:00Z');
   const workspace = { id: 'workspace-1' } as Workspace;
   const login = { email: 'owner@example.com', password: 'password' };
-  const auth = { login: jest.fn(), setup: jest.fn() };
+  const auth = {
+    login: jest.fn(),
+    setup: jest.fn(),
+    forgotPassword: jest.fn(),
+    passwordReset: jest.fn(),
+    verifyUserToken: jest.fn(),
+    changePassword: jest.fn(),
+    getCollabToken: jest.fn(),
+  };
   const sessions = { revokeSession: jest.fn() };
   const environment = {
     getCookieExpiresIn: jest.fn(() => expires),
     isHttps: jest.fn(() => true),
+    isCommunityGoogleOnly: jest.fn(),
   };
   const audit = { log: jest.fn() };
   let response: { setCookie: jest.Mock; clearCookie: jest.Mock };
@@ -31,6 +41,7 @@ describe('AuthController', () => {
     auth.login.mockResolvedValue('native-token');
     sessions.revokeSession.mockResolvedValue(undefined);
     environment.isHttps.mockReturnValue(true);
+    environment.isCommunityGoogleOnly.mockReturnValue(false);
     response = { setCookie: jest.fn(), clearCookie: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       imports: [
@@ -122,5 +133,38 @@ describe('AuthController', () => {
       resourceType: AuditResource.USER,
       resourceId: user.id,
     });
+  });
+
+  it('blocks all password entry points when Google-only is enabled without affecting native sessions', async () => {
+    environment.isCommunityGoogleOnly.mockReturnValue(true);
+    const user = { id: 'owner', workspaceId: workspace.id } as User;
+    const request = { raw: { sessionId: 'session-1' } } as unknown as FastifyRequest;
+    const reply = response as unknown as FastifyReply;
+    const sso = 'This workspace has enforced SSO login.';
+
+    await expect(controller.login(workspace, reply, login)).rejects.toThrow(sso);
+    await expect(controller.setupWorkspace(reply, {} as any)).rejects.toThrow(sso);
+    await expect(controller.forgotPassword({ email: login.email }, workspace)).rejects.toThrow(sso);
+    await expect(controller.passwordReset(reply, {} as any, workspace)).rejects.toThrow(sso);
+    await expect(controller.verifyResetToken({} as any, workspace)).rejects.toThrow(sso);
+    await expect(controller.changePassword({} as any, user, workspace, request)).rejects.toThrow(sso);
+
+    for (const method of [auth.login, auth.setup, auth.forgotPassword, auth.passwordReset, auth.verifyUserToken, auth.changePassword]) {
+      expect(method).not.toHaveBeenCalled();
+    }
+    expect(response.setCookie).not.toHaveBeenCalled();
+    auth.getCollabToken.mockResolvedValueOnce({ token: 'collab' });
+    await expect(controller.collabToken(user, workspace)).resolves.toEqual({ token: 'collab' });
+    await controller.logout(user, request, reply);
+    expect(sessions.revokeSession).toHaveBeenCalledWith('session-1', user.id, workspace.id);
+  });
+
+  it('blocks setup before querying the workspace when Google-only is enabled', async () => {
+    const count = jest.fn();
+    const guard = new SetupGuard({ count } as any, {
+      isCommunityGoogleOnly: () => true,
+    } as any);
+    await expect(guard.canActivate()).rejects.toThrow('This workspace has enforced SSO login.');
+    expect(count).not.toHaveBeenCalled();
   });
 });

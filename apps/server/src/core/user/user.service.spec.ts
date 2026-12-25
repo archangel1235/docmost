@@ -27,7 +27,7 @@ const storedUser = {
 
 const storedPassword = bcrypt.hashSync('current-password', 4);
 
-function makeService() {
+function makeService(googleOnly = false) {
   const userRepo = {
     findById: jest.fn(
       async (
@@ -45,11 +45,23 @@ function makeService() {
     updateNotificationSetting: jest.fn(),
   };
   const auditService = { log: jest.fn() };
-  const service = new UserService(userRepo as any, auditService as any);
+  const service = new UserService(userRepo as any, auditService as any, {
+    isCommunityGoogleOnly: () => googleOnly,
+  } as any);
   return { service, userRepo, auditService };
 }
 
 describe('UserService update', () => {
+  it('blocks password-backed email changes under Google-only while leaving other profile updates available', async () => {
+    const { service, userRepo } = makeService(true);
+    await expect(service.update({
+      email: 'jane.new@example.com', confirmPassword: 'current-password',
+    } as UpdateUserDto, 'user-1', workspace)).rejects.toThrow('This workspace has enforced SSO login.');
+    expect(userRepo.updateUser).not.toHaveBeenCalled();
+    await expect(service.update({ name: 'Jane Smith' } as UpdateUserDto, 'user-1', workspace))
+      .resolves.toMatchObject({ name: 'Jane Smith' });
+  });
+
   it('changes the email once the password matches', async () => {
     const { service } = makeService();
 

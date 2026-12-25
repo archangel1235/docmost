@@ -11,6 +11,7 @@ import { NotificationSettingKey } from '../notification/notification.constants';
 import { comparePasswordHash, diffAuditTrackedFields } from 'src/common/helpers/utils';
 import { Workspace } from '@docmost/db/types/entity.types';
 import { validateSsoEnforcement } from '../auth/auth.util';
+import { EnvironmentService } from '../../integrations/environment/environment.service';
 import { AuditEvent, AuditResource } from '../../common/events/audit-events';
 import {
   AUDIT_SERVICE,
@@ -22,6 +23,7 @@ export class UserService {
   constructor(
     private userRepo: UserRepo,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly environmentService?: EnvironmentService,
   ) {}
 
   async findById(userId: string, workspaceId: string) {
@@ -95,7 +97,7 @@ export class UserService {
     }
 
     if (updateUserDto.email && user.email != updateUserDto.email) {
-      validateSsoEnforcement(workspace);
+      validateSsoEnforcement(workspace, this.environmentService?.isCommunityGoogleOnly?.());
 
       if (!updateUserDto.confirmPassword) {
         throw new BadRequestException(

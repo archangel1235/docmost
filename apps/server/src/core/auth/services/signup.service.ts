@@ -16,6 +16,8 @@ import { User, Workspace } from '@docmost/db/types/entity.types';
 import { GroupUserRepo } from '@docmost/db/repos/group/group-user.repo';
 import { UserRole } from '../../../common/helpers/types/permission';
 import { AuditEvent, AuditResource } from '../../../common/events/audit-events';
+import { EnvironmentService } from '../../../integrations/environment/environment.service';
+import { validateSsoEnforcement } from '../auth.util';
 import {
   AUDIT_SERVICE,
   IAuditService,
@@ -30,6 +32,7 @@ export class SignupService {
     private groupUserRepo: GroupUserRepo,
     @InjectKysely() private readonly db: KyselyDB,
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
+    private readonly environmentService?: EnvironmentService,
   ) {}
 
   async signup(
@@ -37,6 +40,7 @@ export class SignupService {
     workspaceId: string,
     trx?: KyselyTransaction,
   ): Promise<User> {
+    validateSsoEnforcement(undefined, this.environmentService?.isCommunityGoogleOnly?.());
     const userCheck = await this.userRepo.findByEmail(
       createUserDto.email,
       workspaceId,
@@ -109,6 +113,7 @@ export class SignupService {
     createAdminUserDto: CreateAdminUserDto,
     trx?: KyselyTransaction,
   ) {
+    validateSsoEnforcement(undefined, this.environmentService?.isCommunityGoogleOnly?.());
     let user: User,
       workspace: Workspace = null;
 

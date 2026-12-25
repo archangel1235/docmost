@@ -111,23 +111,20 @@ function SecuritySettings() {
   return (
     <Stack gap="md">
       <Text>
-        Google single sign-on is configured for the Docmost owner. Other users
-        continue to use native sign-in.
+        {health.data?.googleOnly
+          ? "Google-only sign-in is enabled for this workspace. Password sign-in and recovery are unavailable."
+          : health.data?.googleConfigured
+            ? "Google single sign-on is configured for the Docmost owner. Other users continue to use native sign-in."
+            : "Google single sign-on is optional for the Docmost owner when configured. Other users continue to use native sign-in."}
       </Text>
       {health.isPending ? (
         <Loader size="sm" />
       ) : health.isError ? (
         <Alert color="red">{integrationError(health.error)}</Alert>
       ) : health.data?.googleConfigured ? (
-        <Button
-          component="a"
-          href="/integrations/google/login"
-          variant="default"
-        >
-          Continue with Google
-        </Button>
+        <Button component="a" href="/integrations/google/login" variant="default">Continue with Google</Button>
       ) : (
-        <Alert color="yellow">Google SSO is not configured.</Alert>
+        <Alert color="yellow">{health.data?.googleOnly ? "Google-only sign-in is enabled, but Google SSO is not configured. Password sign-in is unavailable." : "Google SSO is not configured."}</Alert>
       )}
       <Text fw={500}>Authorized redirect URI</Text>
       <Text c="dimmed" size="sm">

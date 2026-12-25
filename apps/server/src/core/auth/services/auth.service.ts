@@ -21,7 +21,7 @@ import {
   isUserDisabled,
   nanoIdGen,
 } from '../../../common/helpers';
-import { throwIfEmailNotVerified } from '../auth.util';
+import { throwIfEmailNotVerified, validateSsoEnforcement } from '../auth.util';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { MailService } from '../../../integrations/mail/mail.service';
 import ChangePasswordEmail from '@docmost/transactional/emails/change-password-email';
@@ -68,6 +68,7 @@ export class AuthService {
   ) {}
 
   async login(loginDto: LoginDto, workspaceId: string) {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const user = await this.userRepo.findByEmail(loginDto.email, workspaceId, {
       includePassword: true,
       includeUserMfa: true,
@@ -155,11 +156,13 @@ export class AuthService {
   }
 
   async register(createUserDto: CreateUserDto, workspaceId: string) {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const user = await this.signupService.signup(createUserDto, workspaceId);
     return this.sessionService.createSessionAndToken(user);
   }
 
   async setup(createAdminUserDto: CreateAdminUserDto) {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const { workspace, user } =
       await this.signupService.initialSetup(createAdminUserDto);
 
@@ -173,6 +176,7 @@ export class AuthService {
     workspaceId: string,
     currentSessionId?: string,
   ): Promise<void> {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const user = await this.userRepo.findById(userId, workspaceId, {
       includePassword: true,
     });
@@ -230,6 +234,7 @@ export class AuthService {
     forgotPasswordDto: ForgotPasswordDto,
     workspace: Workspace,
   ): Promise<void> {
+    validateSsoEnforcement(workspace, this.environmentService.isCommunityGoogleOnly?.());
     const user = await this.userRepo.findByEmail(
       forgotPasswordDto.email,
       workspace.id,
@@ -285,6 +290,7 @@ export class AuthService {
     passwordResetDto: PasswordResetDto,
     workspace: Workspace,
   ) {
+    validateSsoEnforcement(workspace, this.environmentService.isCommunityGoogleOnly?.());
     const userToken = await this.userTokenRepo.findById(
       passwordResetDto.token,
       workspace.id,
@@ -381,6 +387,7 @@ export class AuthService {
     userTokenDto: VerifyUserTokenDto,
     workspaceId: string,
   ): Promise<void> {
+    validateSsoEnforcement(undefined, this.environmentService.isCommunityGoogleOnly?.());
     const userToken: UserToken = await this.userTokenRepo.findById(
       userTokenDto.token,
       workspaceId,

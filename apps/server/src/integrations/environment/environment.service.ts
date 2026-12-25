@@ -219,6 +219,12 @@ export class EnvironmentService {
     return cloudConfig === 'true';
   }
 
+  isCommunityGoogleOnly(): boolean {
+    return String(this.getConfigValue('COMMUNITY_GOOGLE_ONLY', 'false'))
+      .trim()
+      .toLowerCase() === 'true';
+  }
+
   isSelfHosted(): boolean {
     return !this.isCloud();
   }

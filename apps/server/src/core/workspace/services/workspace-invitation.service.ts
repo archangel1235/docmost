@@ -33,6 +33,7 @@ import { QueueJob, QueueName } from '../../../integrations/queue/constants';
 import { Queue } from 'bullmq';
 import { EnvironmentService } from '../../../integrations/environment/environment.service';
 import {
+  isSsoEnforced,
   validateAllowedEmail,
   validateSsoEnforcement,
 } from '../../auth/auth.util';
@@ -109,7 +110,10 @@ export class WorkspaceInvitationService {
       throw new BadRequestException('Invitation has expired');
     }
 
-    return { ...invitation, enforceSso: workspace.enforceSso };
+    return {
+      ...invitation,
+      enforceSso: isSsoEnforced(workspace, this.environmentService.isCommunityGoogleOnly?.()),
+    };
   }
 
   async getInvitationTokenById(invitationId: string, workspaceId: string) {
@@ -258,6 +262,9 @@ export class WorkspaceInvitationService {
     requiresLogin?: boolean;
     message?: string;
   }> {
+    if (this.environmentService.isCommunityGoogleOnly?.()) {
+      validateSsoEnforcement(workspace, true);
+    }
     const invitation = await this.db
       .selectFrom('workspaceInvitations')
       .selectAll()

@@ -7,7 +7,11 @@ export type WorkspaceOptions = {
   templates: boolean;
   canManage: boolean;
 };
-export type IntegrationHealth = { status: string; googleConfigured: boolean };
+export type IntegrationHealth = {
+  status: string;
+  googleConfigured: boolean;
+  googleOnly?: boolean;
+};
 export type IntegrationSpace = {
   id: string;
   name: string;

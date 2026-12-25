@@ -31,7 +31,11 @@ export class CommunityGoogleController {
   @Get('health')
   @SkipTransform()
   health() {
-    return { status: 'ok', googleConfigured: this.google.isConfigured() };
+    return {
+      status: 'ok',
+      googleConfigured: this.google.isConfigured(),
+      googleOnly: this.environment.isCommunityGoogleOnly?.() === true,
+    };
   }
 
   @Get('google/login')

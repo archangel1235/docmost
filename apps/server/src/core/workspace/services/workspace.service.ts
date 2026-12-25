@@ -61,6 +61,7 @@ import { IntegrationConnectionRepo } from '../../integration/repos/integration-c
 import { WsService } from '../../../ws/ws.service';
 import { CollabAccessService } from '../../../collaboration/services/collab-access.service';
 import { WorkspaceSeatService } from './workspace-seat.service';
+import { isSsoEnforced, withEffectiveSso } from '../../auth/auth.util';
 
 @Injectable()
 export class WorkspaceService {
@@ -102,7 +103,7 @@ export class WorkspaceService {
       throw new NotFoundException('Workspace not found');
     }
 
-    return workspace;
+    return withEffectiveSso(workspace, this.environmentService.isCommunityGoogleOnly?.());
   }
 
   async getWorkspacePublicData(workspaceId: string) {
@@ -142,6 +143,7 @@ export class WorkspaceService {
 
     return {
       ...rest,
+      enforceSso: isSsoEnforced(rest, this.environmentService.isCommunityGoogleOnly?.()),
       defaultLocale: getWorkspaceDefaultLocale(workspace) ?? DEFAULT_LOCALE,
     };
   }
@@ -326,6 +328,12 @@ export class WorkspaceService {
   }
 
   async update(workspaceId: string, updateWorkspaceDto: UpdateWorkspaceDto) {
+    const googleOnly = this.environmentService.isCommunityGoogleOnly?.() === true;
+    if (googleOnly) {
+      // The instance policy is effective, but must not rewrite the stored policy.
+      updateWorkspaceDto = { ...updateWorkspaceDto };
+      delete updateWorkspaceDto.enforceSso;
+    }
     if (updateWorkspaceDto.enforceSso) {
       const sso = await this.db
         .selectFrom('authProviders')
@@ -760,11 +768,13 @@ export class WorkspaceService {
       delete updateWorkspaceDto.aiChatWorkspaceKnowledgeOnly;
       delete updateWorkspaceDto.enforceMcpOauth;
 
-      await this.workspaceRepo.updateWorkspace(
-        updateWorkspaceDto,
-        workspaceId,
-        trx,
-      );
+      if (!googleOnly || Object.keys(updateWorkspaceDto).length > 0) {
+        await this.workspaceRepo.updateWorkspace(
+          updateWorkspaceDto,
+          workspaceId,
+          trx,
+        );
+      }
     });
 
     const workspace = await this.workspaceRepo.findById(workspaceId, {
@@ -800,7 +810,7 @@ export class WorkspaceService {
     }
 
     const { licenseKey, ...rest } = workspace;
-    return rest;
+    return withEffectiveSso(rest, this.environmentService.isCommunityGoogleOnly?.());
   }
 
   async getWorkspaceUsers(

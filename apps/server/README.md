@@ -63,6 +63,20 @@ Do not set these values in the browser. The provider receives prompts and
 accessible source text; an administrator should select a trusted provider.
 No proprietary features or entitlements are enabled.
 
+## Google-only production login
+
+Set `COMMUNITY_GOOGLE_ONLY=true` on the server to require the existing owner-only
+Google OAuth for new logins. It defaults to `false`. Configure
+`COMMUNITY_GOOGLE_CLIENT_ID`, `COMMUNITY_GOOGLE_CLIENT_SECRET` and
+`COMMUNITY_GOOGLE_OWNER_EMAIL` (the workspace owner's verified Google email).
+Register `${APP_URL}/integrations/google/callback` with Google and use HTTPS.
+The `/integrations/health` response includes `googleOnly` and `googleConfigured`;
+when enabled, missing Google configuration or provider errors never fall back to
+password login. Password login, setup, registration/invitation acceptance,
+password reset/verification and password changes are disabled. Existing native
+sessions, session logout, API keys and MCP are unaffected. The effective SSO
+policy is reported to clients without changing the stored workspace policy.
+
 ## Installation
 
 ```bash

@@ -25,6 +25,8 @@ import {
 import { UserProfileService } from './user-profile.service';
 import { UserIdDto } from './dto/user-id.dto';
 import { ProfileViewer } from './user.types';
+import { EnvironmentService } from '../../integrations/environment/environment.service';
+import { withEffectiveSso } from '../auth/auth.util';
 
 @UseGuards(JwtAuthGuard)
 @Controller('users')
@@ -34,6 +36,7 @@ export class UserController {
     private readonly workspaceRepo: WorkspaceRepo,
     private readonly userProfileService: UserProfileService,
     private readonly workspaceAbility: WorkspaceAbilityFactory,
+    private readonly environmentService?: EnvironmentService,
   ) {}
 
   @HttpCode(HttpStatus.OK)
@@ -47,7 +50,10 @@ export class UserController {
       workspace.id,
     );
 
-    const { licenseKey, ...rest } = workspace;
+    const { licenseKey, ...rest } = withEffectiveSso(
+      workspace,
+      this.environmentService?.isCommunityGoogleOnly?.(),
+    );
 
     const workspaceInfo = {
       ...rest,
