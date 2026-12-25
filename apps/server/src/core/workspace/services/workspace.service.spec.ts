@@ -1,5 +1,7 @@
 import { WorkspaceService } from './workspace.service';
 import { UserRole } from '../../../common/helpers/types/permission';
+import { ForbiddenException } from '@nestjs/common';
+import { UpdateWorkspaceDto } from '../dto/update-workspace.dto';
 
 const workspaceId = 'workspace-1';
 const userId = 'user-1';
@@ -16,6 +18,7 @@ function buildService() {
   };
   const workspaceRepo = {
     findById: jest.fn().mockResolvedValue({ id: workspaceId }),
+    updateWorkspace: jest.fn(),
   };
   const userRepo = {
     findById: jest.fn().mockResolvedValue({
@@ -53,10 +56,27 @@ function buildService() {
     { log: jest.fn() } as any,
     userSessionRepo as any,
     integrationConnectionRepo as any,
+    { disconnectUser: jest.fn() } as any,
+    { recheckAccess: jest.fn() } as any,
+    { refreshSeatUsage: jest.fn() } as any,
   );
 
-  return { service, trx, integrationConnectionRepo };
+  return { service, trx, integrationConnectionRepo, workspaceRepo };
 }
+
+describe('WorkspaceService workspace controls', () => {
+  it('rejects enabling MFA in the community build without persisting changes', async () => {
+    const { service, workspaceRepo } = buildService();
+
+    await expect(
+      service.update(workspaceId, { enforceMfa: true } as UpdateWorkspaceDto),
+    ).rejects.toEqual(
+      new ForbiddenException('MFA is not available in this build'),
+    );
+    expect(workspaceRepo.findById).not.toHaveBeenCalled();
+    expect(workspaceRepo.updateWorkspace).not.toHaveBeenCalled();
+  });
+});
 
 describe('WorkspaceService user offboarding', () => {
   it('deletes personal integration connections on deactivation', async () => {

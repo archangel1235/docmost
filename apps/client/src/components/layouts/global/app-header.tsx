@@ -33,6 +33,7 @@ import {
 } from "@/features/search/constants.ts";
 import { NotificationPopover } from "@/features/notification/components/notification-popover.tsx";
 import { useAiOptions } from "@/features/ai/use-ai-options";
+import { CommunitySourceLink } from "@/features/community/source-link";
 
 const links = [
   { link: APP_ROUTE.HOME, label: "Home" },
@@ -138,6 +139,7 @@ export function AppHeader() {
             </>
           )}
           <NotificationPopover />
+          <Box visibleFrom="sm"><CommunitySourceLink /></Box>
           {isCloud() && isTrial && trialDaysLeft !== 0 && (
             <Badge
               variant="light"

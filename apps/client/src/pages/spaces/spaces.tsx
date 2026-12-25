@@ -13,6 +13,9 @@ import { usePaginateAndSearch } from "@/hooks/use-paginate-and-search";
 import useUserRole from "@/hooks/use-user-role";
 import { DocumentTitle } from "@/components/ui/document-title.tsx";
 import { SpaceListStatus } from "@/features/space/types/space.types";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@mantine/core";
+import PersonalSpace from "@/features/community/personal-space";
 
 export default function Spaces() {
   const { t } = useTranslation();
@@ -20,6 +23,7 @@ export default function Spaces() {
   const { search, cursor, goNext, goPrev, handleSearch, resetPagination } =
     usePaginateAndSearch();
   const [status, setStatus] = useState<SpaceListStatus>("active");
+  const [params] = useSearchParams();
 
   const { data, isPlaceholderData } = useGetSpacesQuery({
     cursor,
@@ -46,6 +50,7 @@ export default function Spaces() {
       <DocumentTitle title={t("Spaces")} />
 
       <Container size={"800"} pt="xl">
+        {params.get("custom") === "personal" ? <PersonalSpace /> : <Group mb="md"><Button component={Link} to="/spaces?custom=personal" variant="light">Personal space</Button></Group>}
         <Group justify="space-between" mb="xl">
           <Title order={1} size="h3">{t("Spaces")}</Title>
           {isAdmin && <CreateSpaceModal />}

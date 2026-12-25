@@ -33,7 +33,7 @@ import { isBetaBaseForms } from "@/lib/config.ts";
 import classes from "./empty-page-get-started.module.css";
 
 const TemplatePickerModal = lazy(
-  () => import("@/features/community/unavailable"),
+  () => import("@/features/community/templates").then((module) => ({ default: module.TemplatePickerModal })),
 );
 
 type EmptyPageGetStartedProps = {

@@ -24,7 +24,6 @@ import {
   prefetchSpace,
   prefetchSpacesPage,
 } from "@/features/space/queries/space-query";
-import { prefetchTemplates } from "@/features/community/compat";
 import { getSpaceUrl } from "@/lib/config";
 import { useDisclosure } from "@mantine/hooks";
 import { WorkspaceInviteForm } from "@/features/workspace/components/members/components/workspace-invite-form";
@@ -33,6 +32,7 @@ import { AvatarIconType } from "@/features/attachments/types/attachment.types";
 import { useHasFeature } from "@/features/community/compat";
 import { Feature } from "@/features/community/compat";
 import { useAiOptions } from "@/features/ai/use-ai-options";
+import { CommunitySourceLink } from "@/features/community/source-link";
 
 export default function GlobalSidebar() {
   const { t } = useTranslation();
@@ -62,7 +62,6 @@ export default function GlobalSidebar() {
       icon: IconTemplate,
       path: "/templates",
       disabled: !hasTemplates,
-      prefetch: () => prefetchTemplates(),
     },
   ];
   const { data: favoriteSpacesData, isPending: isFavoritesPending } = useFavoritesQuery("space");
@@ -174,6 +173,7 @@ export default function GlobalSidebar() {
       </ScrollArea>
 
       <div className={classes.bottomSection}>
+        <CommunitySourceLink />
         <UnstyledButton
           className={classes.link}
           onClick={openInvite}

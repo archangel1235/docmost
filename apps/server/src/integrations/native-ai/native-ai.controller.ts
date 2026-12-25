@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -22,6 +21,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { User, Workspace } from '@docmost/db/types/entity.types';
 import { NativeAiService } from './native-ai.service';
 import { NativeAiExceptionFilter } from './native-ai-exception.filter';
+import { assertNativeAiOrigin } from './native-ai-origin';
 
 @UseGuards(JwtAuthGuard)
 @RequireSessionAuth()
@@ -30,30 +30,10 @@ import { NativeAiExceptionFilter } from './native-ai-exception.filter';
 export class NativeAiController {
   constructor(private readonly ai: NativeAiService) {}
 
-  private origin(req: FastifyRequest) {
-    const origin = req.headers.origin;
-    if (!origin) return;
-    const host = req.headers.host;
-    const protocol =
-      req.headers['x-forwarded-proto']?.toString().split(',')[0].trim() ||
-      req.protocol;
-    if (typeof host !== 'string' || !/^https?:$/.test(protocol + ':'))
-      throw new ForbiddenException('Cross-origin requests are not allowed');
-    try {
-      if (
-        new URL(origin).origin !== origin ||
-        origin !== `${protocol}://${host}`
-      )
-        throw new Error();
-    } catch {
-      throw new ForbiddenException('Cross-origin requests are not allowed');
-    }
-  }
-
   @Get('status')
   @SkipTransform()
   status(@Req() req: FastifyRequest) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.status();
   }
 
@@ -64,7 +44,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.options(workspace, user);
   }
 
@@ -77,7 +57,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.setOption(workspace, user, body);
   }
 
@@ -89,7 +69,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.getHistory(workspace, user, pageId);
   }
 
@@ -101,7 +81,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.clear(workspace, user, pageId);
   }
 
@@ -114,7 +94,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.chat(workspace, user, body);
   }
 
@@ -127,7 +107,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.editor(workspace, user, body);
   }
 
@@ -140,7 +120,7 @@ export class NativeAiController {
     @AuthWorkspace() workspace: Workspace,
     @AuthUser() user: User,
   ) {
-    this.origin(req);
+    assertNativeAiOrigin(req);
     return this.ai.searchPages(workspace, user, body);
   }
 

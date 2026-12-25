@@ -11,6 +11,10 @@ services:
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET to a unique random secret}
       DATABASE_URL: postgresql://docmost:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a unique random password}@db:5432/docmost
       REDIS_URL: 'redis://redis:6379'
+      COMMUNITY_GOOGLE_CLIENT_ID:
+      COMMUNITY_GOOGLE_CLIENT_SECRET:
+      COMMUNITY_GOOGLE_OWNER_EMAIL:
+      AI_DRIVER:
       AI_API_KEY:
       AI_API_URL:
       AI_CHAT_MODEL:

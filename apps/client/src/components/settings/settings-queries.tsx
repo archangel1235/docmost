@@ -5,9 +5,9 @@ import { getGroups } from "@/features/group/services/group-service.ts";
 import { QueryParams } from "@/lib/types.ts";
 import { getWorkspaceMembers } from "@/features/workspace/services/workspace-service.ts";
 import { getLicenseInfo } from "@/features/community/compat";
-import { getSsoProviders } from "@/features/community/compat";
 import { getShares } from "@/features/share/services/share-service.ts";
-import { getApiKeys } from "@/features/community/compat";
+import { getApiKeys, getHealth } from "@/features/community/integration-service";
+import { healthKey } from "@/features/community/use-integrations";
 import { getAuditLogs } from "@/features/community/compat";
 import { getVerificationList } from "@/features/community/compat";
 import { getScimTokens } from "@/features/community/compat";
@@ -55,8 +55,8 @@ export const prefetchLicense = () => {
 
 export const prefetchSsoProviders = () => {
   queryClient.prefetchQuery({
-    queryKey: ["sso-providers"],
-    queryFn: () => getSsoProviders(),
+    queryKey: healthKey,
+    queryFn: getHealth,
   });
 };
 
@@ -69,16 +69,13 @@ export const prefetchShares = () => {
 
 export const prefetchApiKeys = () => {
   queryClient.prefetchQuery({
-    queryKey: ["api-key-list", {}],
-    queryFn: () => getApiKeys({}),
+    queryKey: ["community-api-keys"],
+    queryFn: getApiKeys,
   });
 };
 
 export const prefetchApiKeyManagement = () => {
-  queryClient.prefetchQuery({
-    queryKey: ["api-key-list", { adminView: true }],
-    queryFn: () => getApiKeys({ adminView: true }),
-  });
+  prefetchApiKeys();
 };
 
 export const prefetchAuditLogs = () => {

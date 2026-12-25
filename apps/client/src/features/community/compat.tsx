@@ -5,6 +5,9 @@ import { PageEditMode } from "@/features/user/types/user.types";
 import type { ReactNode } from "react";
 import { useCallback } from "react";
 import { Text } from "@mantine/core";
+import { markdownToHtml } from "@docmost/editor-ext";
+import DOMPurify from "dompurify";
+import { getTemplate } from "./integration-service";
 
 export const Feature = {
   AI: "ai",
@@ -34,7 +37,8 @@ export const entitlementAtom = atom(
 );
 export const unlockedVerifiedPageIdAtom = atom(null as string | null);
 export const announcementBannersHeightAtom = atom(0);
-export const useHasFeature = (_feature: string) => false;
+export const useHasFeature = (feature: string) =>
+  feature === Feature.TEMPLATES || feature === Feature.PERSONAL_SPACES;
 export const useUpgradeLabel = () => "Unavailable in this edition";
 export function UpgradeBadge(_props: any) {
   return null;
@@ -129,11 +133,32 @@ export function usePersonalSpaceQuery(_enabled?: boolean): any {
   return { data: undefined };
 }
 export function prefetchTemplates() {}
-export async function applyTemplate(_data?: any): Promise<any> {
-  return undefined;
+export async function applyTemplate(data: {
+  template: ITemplate;
+  pageId?: string;
+  variableValues?: TemplateVariableValues;
+}): Promise<ITemplate> {
+  const template = await getTemplate(data.template.id);
+  return {
+    ...template,
+    html: DOMPurify.sanitize(await markdownToHtml(template.content || "")),
+  };
 }
-export function applyTemplateToPage(_editor: any, _title: any, _template: any) {
-  return false;
+export function applyTemplateToPage(
+  editor: any,
+  title: any,
+  template: ITemplate,
+) {
+  if (
+    !editor?.isEditable ||
+    editor.isDestroyed ||
+    !editor.isEmpty ||
+    typeof template?.html !== "string"
+  )
+    return false;
+  if (title && !title.isDestroyed && title.isEmpty && template.title)
+    title.commands.setContent(template.title);
+  return editor.commands.setContent(template.html || "<p></p>");
 }
 export function withoutUploadPlaceholders(value: any) {
   return value;

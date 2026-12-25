@@ -88,9 +88,9 @@ describe("AI pane entry points", () => {
     expect(screen.getByLabelText("draft").textContent).toBe("A draft");
   });
 
-  it("opens the global sidebar action in place and hides unsupported templates", () => {
+  it("opens the global sidebar action in place and exposes native templates", () => {
     renderActions(<GlobalSidebar />);
-    expect(screen.queryByText("Templates")).toBeNull();
+    expect(screen.getByRole("link", { name: "Templates" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "AI Chat" }));
     expect(screen.getByLabelText("route").textContent).toBe("/home");
     expect(screen.getByLabelText("pane").textContent).toBe(

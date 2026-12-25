@@ -11,6 +11,8 @@ import { useTranslation } from "react-i18next";
 import { useRedirectToCloudSelect } from "@/features/community/compat";
 import { useTrackOrigin } from "@/hooks/use-track-origin";
 import { AnnouncementBanners } from "@/features/community/compat";
+import { IntegrationSettings } from "@/features/community/integration-settings";
+import { useSearchParams } from "react-router-dom";
 
 
 const SetupWorkspace = lazyWithPrefetch(() => import("@/pages/auth/setup-workspace.tsx"));
@@ -39,7 +41,7 @@ const PasswordReset = lazyWithPrefetch(() => import("./pages/auth/password-reset
 const Billing = lazyWithPrefetch(() => import("@/features/community/unavailable"));
 const CloudLogin = lazyWithPrefetch(() => import("@/features/community/unavailable"));
 const CreateWorkspace = lazyWithPrefetch(() => import("@/features/community/unavailable"));
-const Security = lazyWithPrefetch(() => import("@/features/community/unavailable"));
+const Security = lazyWithPrefetch(() => import("@/features/community/integration-settings").then((m) => ({ default: () => <m.IntegrationSettings tab="sso" /> })));
 const License = lazyWithPrefetch(() => import("@/features/community/unavailable"));
 const SharedPage = lazyWithPrefetch(() => import("@/pages/share/shared-page.tsx"));
 const PdfRenderPage = lazyWithPrefetch(() => import("@/features/community/unavailable"));
@@ -68,11 +70,12 @@ const MfaSetupRequiredPage = lazyWithPrefetch(() =>
   import("@/features/community/unavailable"),
 );
 const SpaceTrash = lazyWithPrefetch(() => import("@/pages/space/space-trash.tsx"));
-const UserApiKeys = lazyWithPrefetch(() => import("@/features/community/unavailable"));
+const UserApiKeys = lazyWithPrefetch(() => import("@/features/community/integration-settings").then((m) => ({ default: () => <m.IntegrationSettings tab="api" /> })));
 const WorkspaceApiKeys = lazyWithPrefetch(
-  () => import("@/features/community/unavailable"),
+  () => import("@/features/community/integration-settings").then((m) => ({ default: () => <m.IntegrationSettings tab="api" /> })),
 );
 const AiSettings = lazyWithPrefetch(() => import("@/features/ai/ai-settings"));
+const McpSettings = lazyWithPrefetch(() => import("@/features/community/integration-settings").then((m) => ({ default: () => <m.IntegrationSettings tab="mcp" /> })));
 const BasePage = lazyWithPrefetch(() => import("@/pages/page/community-base-page"));
 const AuditLogs = lazyWithPrefetch(() => import("@/features/community/unavailable"));
 const VerifiedPages = lazyWithPrefetch(
@@ -81,13 +84,12 @@ const VerifiedPages = lazyWithPrefetch(
 const Announcements = lazyWithPrefetch(
   () => import("@/features/community/unavailable"),
 );
-const TemplateList = lazyWithPrefetch(() => import("@/features/community/unavailable"));
-const TemplateEditor = lazyWithPrefetch(
-  () => import("@/features/community/unavailable"),
-);
+const TemplateList = lazyWithPrefetch(() => import("@/features/community/templates"));
+const PersonalSpace = lazyWithPrefetch(() => import("@/features/community/personal-space"));
 const FavoritesPage = lazyWithPrefetch(() => import("@/pages/favorites/favorites-page"));
 const UserProfilePage = lazyWithPrefetch(() => import("@/pages/user/user-profile-page"));
 const AiChat = lazyWithPrefetch(() => import("@/features/ai/ai-chat"));
+const AiLegacyTools = lazyWithPrefetch(() => import("@/features/ai/ai-legacy-tools").then((m) => ({ default: m.AiLegacyTools })));
 const VerifyEmail = lazyWithPrefetch(() => import("@/features/community/unavailable"));
 const SsoError = lazyWithPrefetch(() => import("@/features/community/unavailable"));
 const LabelPage = lazyWithPrefetch(() => import("@/pages/label/label-page"));
@@ -98,6 +100,12 @@ const Integrations = lazyWithPrefetch(
 const Connections = lazyWithPrefetch(
   () => import("@/features/integration/pages/connections.tsx"),
 );
+
+function LegacyAi() {
+  const [params] = useSearchParams();
+  const tab = params.get("tab");
+  return tab === "settings" ? <AiSettings /> : tab === "chat" ? <AiChat /> : <AiLegacyTools editor={tab === "editor"} />;
+}
 
 export default function App() {
   const { t } = useTranslation();
@@ -191,6 +199,10 @@ export default function App() {
           <Route path={"/home"} element={<Home />} />
           <Route path={"/ai"} element={<AiChat />} />
           <Route path={"/ai/chat/:chatId"} element={<AiChat />} />
+          <Route path={"/integrations/settings"} element={<IntegrationSettings />} />
+          <Route path={"/integrations/personal"} element={<PersonalSpace />} />
+          <Route path={"/integrations/templates"} element={<TemplateList />} />
+          <Route path={"/integrations/ai"} element={<LegacyAi />} />
           <Route path={"/spaces"} element={<SpacesPage />} />
           <Route path={"/favorites"} element={<FavoritesPage />} />
           <Route path={"/people/:userId"} element={<UserProfilePage />} />
@@ -198,7 +210,7 @@ export default function App() {
           <Route path={"/templates"} element={<TemplateList />} />
           <Route
             path={"/templates/:templateId"}
-            element={<TemplateEditor />}
+            element={<TemplateList />}
           />
           <Route path={"/s/:spaceSlug"} element={<SpaceHome />} />
           <Route path={"/s/:spaceSlug/trash"} element={<SpaceTrash />} />
@@ -230,7 +242,7 @@ export default function App() {
             <Route path={"sharing"} element={<Shares />} />
             <Route path={"security"} element={<Security />} />
             <Route path={"ai"} element={<AiSettings />} />
-            <Route path={"ai/mcp"} element={<AiSettings />} />
+            <Route path={"ai/mcp"} element={<McpSettings />} />
             <Route path={"audit"} element={<AuditLogs />} />
             <Route path={"audit/siem"} element={<AuditLogs />} />
             <Route

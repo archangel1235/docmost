@@ -45,6 +45,7 @@ import {
 import { EnvironmentService } from '../../../integrations/environment/environment.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { EventName } from '../../../common/events/event.contants';
+import { UserRole } from '../../../common/helpers/types/permission';
 
 @Injectable()
 export class AuthService {
@@ -107,6 +108,47 @@ export class AuthService {
       resourceType: AuditResource.USER,
       resourceId: user.id,
       metadata: { source: 'password' },
+    });
+
+    return this.sessionService.createSessionAndToken(user);
+  }
+
+  async loginWithGoogleOwner(email: string, workspace: Workspace) {
+    if (workspace.deletedAt) {
+      throw new ForbiddenException('This workspace is unavailable');
+    }
+
+    const user = await this.userRepo.findByEmail(email, workspace.id, {
+      includeUserMfa: true,
+    });
+
+    if (
+      !user ||
+      user.workspaceId !== workspace.id ||
+      user.role !== UserRole.OWNER ||
+      user.email?.trim().toLowerCase() !== email.trim().toLowerCase() ||
+      isUserDisabled(user)
+    ) {
+      throw new ForbiddenException(
+        'This Google account is not linked to this Docmost owner',
+      );
+    }
+
+    if (workspace.enforceMfa || user['mfa']?.isEnabled) {
+      throw new ForbiddenException('MFA is unavailable; Google login is disabled');
+    }
+
+    // Google is itself an SSO method. An SSO-enforced workspace must not
+    // fall back to password login, but may use this explicitly configured method.
+    user.lastLoginAt = new Date();
+    await this.userRepo.updateLastLogin(user.id, workspace.id);
+
+    this.auditService.setActorId(user.id);
+    this.auditService.log({
+      event: AuditEvent.USER_LOGIN,
+      resourceType: AuditResource.USER,
+      resourceId: user.id,
+      metadata: { source: 'google' },
     });
 
     return this.sessionService.createSessionAndToken(user);

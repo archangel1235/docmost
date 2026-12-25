@@ -201,4 +201,59 @@ describe('NativeAiService', () => {
     );
     expect(history.save).not.toHaveBeenCalled();
   });
+
+  it('adapts legacy answers and only forwards query and space to native search', async () => {
+    const spaceId = '11111111-1111-1111-1111-111111111111';
+    const result = await service.legacyAnswers(workspace, user, {
+      query: 'private',
+      spaceId,
+      contentType: 'page',
+      pageId: 'ignored',
+      extra: true,
+    });
+    expect(result).toEqual({ answer: 'answer', sources: [] });
+    expect(search.searchPage).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'private', spaceId }),
+      { userId: 'u1', workspaceId: 'w1' },
+    );
+    expect(pages.findById).not.toHaveBeenCalled();
+    await expect(
+      service.legacyAnswers(workspace, user, {
+        query: 'private',
+        contentType: null,
+      }),
+    ).resolves.toEqual({ answer: 'answer', sources: [] });
+    await expect(
+      service.legacyAnswers(workspace, user, {
+        query: 'private',
+        contentType: 'attachment',
+      }),
+    ).rejects.toThrow('AI Answers currently supports pages only');
+    for (const body of [
+      [],
+      { query: '' },
+      { query: 'x', spaceId: null },
+      { query: 'x'.repeat(4001) },
+    ])
+      await expect(
+        service.legacyAnswers(workspace, user, body),
+      ).rejects.toThrow('Supply a search query and optionally a space ID');
+    await expect(
+      service.legacyAnswers(
+        { ...workspace, settings: { ai: { search: false } } },
+        user,
+        {},
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.editor(workspace, user, { action: null, content: 'text' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.editor(workspace, user, {
+        action: 'improve_writing',
+        content: 'text',
+        prompt: null,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

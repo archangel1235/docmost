@@ -55,7 +55,7 @@ import { mobileSidebarAtom } from "@/components/layouts/global/hooks/atoms/sideb
 import { useToggleSidebar } from "@/components/layouts/global/hooks/hooks/use-toggle-sidebar.ts";
 import { searchSpotlight } from "@/features/search/constants";
 const TemplatePickerModal = React.lazy(
-  () => import("@/features/community/unavailable"),
+  () => import("@/features/community/templates").then((module) => ({ default: module.TemplatePickerModal })),
 );
 import { useHasFeature } from "@/features/community/compat";
 import { Feature } from "@/features/community/compat";

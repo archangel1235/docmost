@@ -33,6 +33,9 @@ import { ThrottleModule } from './integrations/throttle/throttle.module';
 import { OutboundModule } from './integrations/outbound/outbound.module';
 import { EncryptionModule } from './integrations/encryption/encryption.module';
 import { NativeAiModule } from './integrations/native-ai/native-ai.module';
+import { CommunityGoogleModule } from './integrations/community-google/community-google.module';
+import { CommunitySpacesModule } from './integrations/community-spaces/community-spaces.module';
+import { CommunityApiModule } from './integrations/community-api/community-api.module';
 
 @Module({
   imports: [
@@ -92,6 +95,9 @@ import { NativeAiModule } from './integrations/native-ai/native-ai.module';
     ThrottleModule,
     OutboundModule,
     NativeAiModule,
+    CommunityGoogleModule,
+    CommunitySpacesModule,
+    CommunityApiModule,
   ],
   controllers: [AppController],
   providers: [

@@ -10,6 +10,16 @@ authentication, workspace options and document access. Document chat history is
 scoped to the resolved page ID. Editor actions preview generated Markdown and
 replace only the unchanged selected text after explicit confirmation.
 
+Native integration endpoints also use unwrapped same-origin JSON:
+
+- `GET /integrations/health` reports `googleConfigured`; `/integrations/google/login` starts Google owner sign-in.
+- `GET/POST /integrations/workspace-options` reads or updates one boolean (`personal` or `templates`) and reports `canManage`.
+- `GET/POST /integrations/personal-space` returns `space`, optional `suggestedName` and `enabled`; creation accepts `{name}`.
+- `/integrations/template-data` supports list/create, `/{id}` read/update/delete, and `/{id}/use` to create a page. Lists return `{items,spaces,enabled}`.
+- Owner-only `/integrations/keys` lists raw key metadata or creates a key (`{name,scopes}`); `/integrations/keys/revoke` accepts `{name}`. The MCP endpoint is `/mcp`.
+
+Legacy integration UI paths remain native SPA routes; Vite proxies only backend endpoints and `/mcp`, not the SPA routes. The [community fork source (AGPL)](https://github.com/archangel1235/docmost/tree/community-v0.98.2) is linked in the app.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

@@ -13,6 +13,8 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { aiError, getAiStatus, setAiOption } from "./ai-service";
 import { useAiOptions } from "./use-ai-options";
+import { Link } from "react-router-dom";
+import { Anchor } from "@mantine/core";
 
 export default function AiSettings() {
   const { t } = useTranslation();
@@ -42,6 +44,7 @@ export default function AiSettings() {
   return (
     <Stack gap="md">
       <Title order={2}>{t("AI settings")}</Title>
+      <Anchor component={Link} to="/settings/ai/mcp">MCP setup</Anchor>
       <Text c="dimmed">
         Manage the AI features available to your workspace.
       </Text>
@@ -60,7 +63,7 @@ export default function AiSettings() {
             <Text size="sm">
               {status.data?.configured
                 ? `Configured${status.data.deployment ? `: ${status.data.deployment}` : ""}`
-                : "AI is not configured on the gateway."}
+                : "AI is not configured on the server."}
             </Text>
           )}
           {(["search", "editor", "chat"] as const).map((key) => (

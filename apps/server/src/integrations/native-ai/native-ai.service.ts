@@ -371,6 +371,36 @@ export class NativeAiService {
     );
   }
 
+  async legacyAnswers(workspace: Workspace, user: User, body: unknown) {
+    this.feature(workspace, user, 'search');
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      throw new BadRequestException(
+        'Supply a search query and optionally a space ID',
+      );
+    const data = body as Record<string, unknown>;
+    if (
+      typeof data.query !== 'string' ||
+      !data.query.trim() ||
+      data.query.length > 4000 ||
+      (data.spaceId !== undefined &&
+        (typeof data.spaceId !== 'string' || !data.spaceId))
+    ) {
+      throw new BadRequestException(
+        'Supply a search query and optionally a space ID',
+      );
+    }
+    if (
+      data.contentType !== undefined &&
+      data.contentType !== null &&
+      data.contentType !== 'page'
+    )
+      throw new BadRequestException('AI Answers currently supports pages only');
+    return this.searchPages(workspace, user, {
+      query: data.query,
+      ...(data.spaceId === undefined ? {} : { spaceId: data.spaceId }),
+    });
+  }
+
   private input(body: unknown, field: 'query' | 'message') {
     const data = this.object(body);
     const value = data[field];
@@ -405,9 +435,9 @@ export class NativeAiService {
   async editor(workspace: Workspace, user: User, body: unknown) {
     this.feature(workspace, user, 'editor');
     const data = this.object(body);
-    const action = data.action ?? 'custom';
+    const action = data.action === undefined ? 'custom' : data.action;
     const content = data.content;
-    const prompt = data.prompt ?? '';
+    const prompt = data.prompt === undefined ? '' : data.prompt;
     if (
       typeof action !== 'string' ||
       !Object.prototype.hasOwnProperty.call(ACTIONS, action) ||

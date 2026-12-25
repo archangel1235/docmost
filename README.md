@@ -14,7 +14,7 @@
 
 This repository is a modified community fork based on [upstream Docmost](https://github.com/docmost/docmost) `v0.98.2`. It is not affiliated with or supported by the upstream project; the upstream [documentation](https://docmost.com/docs) and [cloud version](https://docmost.com/pricing) describe the upstream product and may differ from this fork.
 
-This checkout excludes the proprietary Docmost Enterprise Edition; its features are not provided here. Use the upstream documentation as a reference, not as a guarantee that a feature exists in this fork.
+This checkout provides community features. Use the upstream documentation as a reference, not as a guarantee that a feature exists in this fork.
 
 ### Building from source
 
@@ -46,6 +46,14 @@ The existing volume names and mounts are preserved, but Docker prefixes them wit
 
 Native AI provides chat, editor assistance, and accessible-page search. It is optional and runs on the server; configure an OpenAI-compatible provider or Azure OpenAI in the server environment. Compose forwards provider settings only when supplied and leaves unset values absent; keep API keys out of browser configuration. See [the server's native AI and provider configuration](apps/server/README.md#native-ai) for variables, defaults, and data-sharing considerations.
 
+### Community integrations
+
+- **Google sign-in:** Optionally set `COMMUNITY_GOOGLE_CLIENT_ID`, `COMMUNITY_GOOGLE_CLIENT_SECRET`, and `COMMUNITY_GOOGLE_OWNER_EMAIL` on the server only. The owner email must match a verified Google email and an existing Docmost owner account; sign-in does not provision accounts. Other users continue to use native sign-in.
+- **Public origin and proxy:** Set `APP_URL` to the exact public origin (scheme, host, and any non-default port; no path or trailing slash). Register that origin plus `/integrations/google/callback` as the Google OAuth redirect URI: for example, `https://example.com/integrations/google/callback` for `APP_URL=https://example.com`. The trusted reverse proxy must preserve `Host`, forward the public `X-Forwarded-Host` and `X-Forwarded-Proto` (`https` when TLS terminates at the proxy), and set or append `X-Forwarded-For` for the client address. Overwrite untrusted incoming forwarding headers and restrict backend access to trusted proxies. The public health endpoint is `/integrations/health`; it returns non-sensitive status.
+- **Private spaces and templates:** Each user can have one private personal space per workspace; the owner is not a member of another user's personal space, and owner-scoped keys cannot read it. In native workspace settings, owners/admins can toggle **Allow personal spaces** and **Allow members to create templates** (both default to enabled). Disabling personal spaces prevents new spaces but keeps existing ones; disabling member templates prevents writers from creating or changing templates, while space admins retain that ability. Members with edit access can manage Markdown templates when enabled; readers can view them, and writers/admins can turn them into native pages.
+- **Scoped keys, REST, and MCP:** Owner-scoped bearer keys support `read` (spaces, search, and page reads) and `read,write` (also page creation and updates). Send keys as `Authorization: Bearer <key>` to `/api/gateway` routes such as `/api/gateway/spaces`, `/api/gateway/search`, and `/api/gateway/pages`; `/mcp` is stateless Streamable HTTP JSON-RPC, without SSE. Only share keys with trusted clients.
+- **Native AI:** AI chat, editor assistance, and AI-powered search are supported; workspace owners/admins can independently toggle chat, editor assistance, and search (enabled by default). `AI_DRIVER` can explicitly select `openai-compatible` or `azure` when configuring providers. The existing optional generic and Azure settings are forwarded only to the server; AI remains optional.
+
 ## Features
 
 - Real-time collaboration
@@ -69,7 +77,7 @@ Native AI provides chat, editor assistance, and accessible-page search. It is op
 
 ### License
 
-Docmost core and this fork's modifications are licensed under [GNU AGPL version 3](LICENSE), unless a file explicitly states otherwise. Existing copyright and license notices must be preserved. The upstream Docmost Enterprise Edition is separately licensed and is not included in this fork.
+Docmost core and this fork's modifications are licensed under [GNU AGPL version 3](LICENSE), unless a file explicitly states otherwise. Existing copyright and license notices must be preserved.
 
 If you distribute this fork or run a modified version as a network service, comply with the AGPL, including providing access to the corresponding source of the modified version to users interacting with it over the network (AGPL section 13). Keep an accessible source-offer link or equivalent notice when deploying a modified version. The upstream project is not responsible for this fork or its deployments.
 

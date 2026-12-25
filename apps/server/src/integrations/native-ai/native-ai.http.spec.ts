@@ -1,8 +1,9 @@
 import {
+  ForbiddenException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { APP_FILTER, Reflector } from '@nestjs/core';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -17,7 +18,10 @@ import { PageAccessService } from '../../core/page/page-access/page-access.servi
 import { SearchService } from '../../core/search/search.service';
 import { API_PREFIX_EXCLUDED_ROUTES } from '../../main-routing';
 import { NativeAiController } from './native-ai.controller';
+import { NativeAiLegacyController } from './native-ai-legacy.controller';
+import { NativeAiLegacyBodyFilter } from './native-ai-exception.filter';
 import { NativeAiHistory } from './native-ai.history';
+import { NativeAiOriginGuard } from './native-ai-origin';
 import { NativeAiProvider } from './native-ai.provider';
 import { NativeAiService } from './native-ai.service';
 
@@ -31,6 +35,7 @@ describe('native AI prefix and gateway JSON contract (Nest/Fastify)', () => {
       embeddingDeployment: '',
     })),
     complete: jest.fn().mockResolvedValue('generated'),
+    embeddings: jest.fn().mockResolvedValue(null),
   };
   const history = {
     get: jest.fn().mockResolvedValue([]),
@@ -38,6 +43,24 @@ describe('native AI prefix and gateway JSON contract (Nest/Fastify)', () => {
     save: jest.fn(),
   };
   const search = { searchPage: jest.fn().mockResolvedValue({ items: [] }) };
+  const page = {
+    id: 'page-1',
+    slugId: 'page-1',
+    title: 'Private',
+    workspaceId: 'w1',
+    space: { slug: 'private' },
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Private text' }],
+        },
+      ],
+    },
+  };
+  const pages = { findById: jest.fn().mockResolvedValue(page) };
+  const access = { validateCanView: jest.fn() };
   const workspaces = {
     updateAiSettings: jest.fn(async (workspaceId, key, value) => {
       expect(workspaceId).toBe('w1');
@@ -54,13 +77,15 @@ describe('native AI prefix and gateway JSON contract (Nest/Fastify)', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [NativeAiController],
+      controllers: [NativeAiController, NativeAiLegacyController],
       providers: [
         NativeAiService,
+        NativeAiOriginGuard,
+        { provide: APP_FILTER, useClass: NativeAiLegacyBodyFilter },
         { provide: NativeAiProvider, useValue: provider },
         { provide: NativeAiHistory, useValue: history },
-        { provide: PageRepo, useValue: {} },
-        { provide: PageAccessService, useValue: {} },
+        { provide: PageRepo, useValue: pages },
+        { provide: PageAccessService, useValue: access },
         { provide: SearchService, useValue: search },
         { provide: SpaceAbilityFactory, useValue: {} },
         { provide: WorkspaceRepo, useValue: workspaces },
@@ -72,6 +97,10 @@ describe('native AI prefix and gateway JSON contract (Nest/Fastify)', () => {
           const request = context.switchToHttp().getRequest();
           const role = request.headers['x-test-role'];
           if (!role) throw new UnauthorizedException();
+          if (request.headers['x-test-auth'] === 'api-key')
+            throw new ForbiddenException(
+              'This action requires an interactive user session',
+            );
           const workspace = { id: 'w1', settings: { ai: { ...settings } } };
           request.raw.workspace = workspace;
           request.user = { user: { id: 'u1', role }, workspace };
@@ -93,6 +122,7 @@ describe('native AI prefix and gateway JSON contract (Nest/Fastify)', () => {
   beforeEach(() => {
     settings = {};
     jest.clearAllMocks();
+    search.searchPage.mockResolvedValue({ items: [] });
   });
 
   afterAll(async () => {
@@ -281,5 +311,165 @@ describe('native AI prefix and gateway JSON contract (Nest/Fastify)', () => {
     });
     expect(unavailable.statusCode).toBe(503);
     expect(unavailable.json()).toEqual({ error: 'Provider unavailable' });
+  });
+
+  it('streams legacy answers with optional sources and exact SSE framing', async () => {
+    search.searchPage.mockResolvedValue({ items: [page] });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/ai/answers',
+      headers: headers('member'),
+      payload: { query: 'private', contentType: 'page', ignored: true },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toBe('text/event-stream');
+    expect(response.headers['cache-control']).toBe('no-cache');
+    expect(response.headers['x-accel-buffering']).toBe('no');
+    const events = response.body.split('\n\n');
+    expect(events).toEqual([
+      `data: ${JSON.stringify({ sources: [{ pageId: 'page-1', slugId: 'page-1', title: 'Private', spaceSlug: 'private', similarity: 1 }] })}`,
+      'data: {"content":"generated"}',
+      'data: [DONE]',
+      '',
+    ]);
+    expect(access.validateCanView).toHaveBeenCalledWith(
+      page,
+      expect.objectContaining({ id: 'u1' }),
+    );
+  });
+
+  it('streams legacy editor content without sources and returns 204 for the cache hint', async () => {
+    const editor = await app.inject({
+      method: 'POST',
+      url: '/api/ai/generate/stream',
+      headers: headers('member'),
+      payload: { action: 'improve_writing', content: 'text' },
+    });
+    expect(editor.statusCode).toBe(200);
+    expect(editor.headers['content-type']).toBe('text/event-stream');
+    expect(editor.body).toBe(
+      'data: {"content":"generated"}\n\ndata: [DONE]\n\n',
+    );
+    const hint = await app.inject({
+      method: 'POST',
+      url: '/api/ai/vector-cache-hint',
+      headers: headers('member'),
+      payload: { anything: true },
+    });
+    expect(hint.statusCode).toBe(204);
+    expect(hint.body).toBe('');
+    expect(provider.complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies workspace flags, auth and origin to the legacy routes without wrapping errors', async () => {
+    settings = { search: false, generative: false };
+    for (const [url, payload] of [
+      ['/api/ai/answers', { query: 'text' }],
+      [
+        '/api/ai/generate/stream',
+        { action: 'improve_writing', content: 'text' },
+      ],
+    ] as const) {
+      const disabled = await app.inject({
+        method: 'POST',
+        url,
+        headers: headers('member'),
+        payload,
+      });
+      expect(disabled.statusCode).toBe(403);
+      expect(disabled.json()).toEqual({
+        error: 'This AI feature is disabled for your workspace',
+      });
+    }
+    const hint = await app.inject({
+      method: 'POST',
+      url: '/api/ai/vector-cache-hint',
+      headers: headers('member'),
+    });
+    expect(hint.statusCode).toBe(204);
+    expect(provider.complete).not.toHaveBeenCalled();
+    const unauthenticated = await app.inject({
+      method: 'POST',
+      url: '/api/ai/answers',
+      payload: { query: 'text' },
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+    expect(unauthenticated.json()).toEqual({
+      error: 'Sign in to Docmost to use AI',
+    });
+    const apiKey = await app.inject({
+      method: 'POST',
+      url: '/api/ai/vector-cache-hint',
+      headers: { ...headers('member'), 'x-test-auth': 'api-key' },
+    });
+    expect(apiKey.statusCode).toBe(403);
+    expect(apiKey.json()).toEqual({
+      error: 'This action requires an interactive user session',
+    });
+    const origin = await app.inject({
+      method: 'POST',
+      url: '/api/ai/answers',
+      headers: headers('member', 'https://other.example'),
+      payload: { query: 'text' },
+    });
+    expect(origin.statusCode).toBe(403);
+    expect(origin.json()).toEqual({
+      error: 'Cross-origin requests are not allowed',
+    });
+  });
+
+  it('returns raw legacy validation and provider errors before streaming', async () => {
+    const unsupported = await app.inject({
+      method: 'POST',
+      url: '/api/ai/answers',
+      headers: headers('member'),
+      payload: { query: 'text', contentType: 'attachment' },
+    });
+    expect(unsupported.statusCode).toBe(400);
+    expect(unsupported.json()).toEqual({
+      error: 'AI Answers currently supports pages only',
+    });
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/ai/answers',
+      headers: headers('member'),
+      payload: { query: '' },
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({
+      error: 'Supply a search query and optionally a space ID',
+    });
+    const editor = await app.inject({
+      method: 'POST',
+      url: '/api/ai/generate/stream',
+      headers: headers('member'),
+      payload: { action: 'custom', content: 'text' },
+    });
+    expect(editor.statusCode).toBe(400);
+    expect(editor.json()).toEqual({
+      error: 'Instructions are required for this action',
+    });
+    provider.complete.mockRejectedValueOnce(
+      new ServiceUnavailableException('Provider unavailable'),
+    );
+    const failure = await app.inject({
+      method: 'POST',
+      url: '/api/ai/generate/stream',
+      headers: headers('member'),
+      payload: { action: 'improve_writing', content: 'text' },
+    });
+    expect(failure.statusCode).toBe(503);
+    expect(failure.json()).toEqual({ error: 'Provider unavailable' });
+  });
+
+  it('returns gateway Invalid JSON for malformed legacy request bodies', async () => {
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/ai/answers',
+      headers: { ...headers('member'), 'content-type': 'application/json' },
+      payload: '{not json',
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: 'Invalid JSON' });
   });
 });

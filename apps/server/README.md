@@ -37,6 +37,13 @@ the `search`, `editor`, and `chat` options; they default to enabled unless
 explicitly disabled. Document access is checked for both context and history.
 Search uses accessible PostgreSQL pages; embeddings are optional.
 
+The backward-compatible POST routes `/api/ai/answers` and
+`/api/ai/generate/stream` return server-sent events: optional `sources`, then
+`content`, then `[DONE]`. `/api/ai/vector-cache-hint` is an authenticated
+no-op returning 204; native search uses accessible PostgreSQL pages without a
+vector cache. The legacy routes use the same session authentication and
+workspace feature settings as the integration endpoints.
+
 Set `AI_API_KEY`, `AI_API_URL` (OpenAI-compatible base URL, default
 `https://api.openai.com/v1`), and `AI_CHAT_MODEL` (or `AI_COMPLETION_MODEL`).
 `OPENAI_API_KEY` and `OPENAI_API_URL` are also accepted. `AI_EMBEDDING_MODEL`
@@ -54,9 +61,7 @@ HTTP providers; use `AI_DRIVER=openai-compatible` for a custom compatible
 endpoint.
 Do not set these values in the browser. The provider receives prompts and
 accessible source text; an administrator should select a trusted provider.
-The `/integrations/ai` gateway UI remains separate; when retaining it, route
-only `/integrations/ai-data/*` to this native server so its page and data can
-be migrated independently. No proprietary features or entitlements are enabled.
+No proprietary features or entitlements are enabled.
 
 ## Installation
 
