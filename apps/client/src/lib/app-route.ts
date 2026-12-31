@@ -69,4 +69,10 @@ export function getRedirectParam(): string | null {
   return safeRedirectPath(params.get("redirect"));
 }
 
+export function mcpOAuthConsentFlow(target: string | null): string | null {
+  if (!target) return null;
+  const match = /^\/oauth\/consent\?flow=([A-Za-z0-9_-]{43})$/.exec(target);
+  return match?.[1] ?? null;
+}
+
 export default APP_ROUTE;

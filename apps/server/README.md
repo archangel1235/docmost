@@ -87,6 +87,62 @@ is issued. Pending signup redirects to `/login?google=pending` without setting
 an auth cookie. `/integrations/health` reports the effective `googleSignup`
 setting.
 
+## MCP OAuth
+
+Set `COMMUNITY_MCP_OAUTH_ENABLED=true` on the server to enable public native
+MCP clients without an API key or personal access token. The default is
+`false`. `APP_URL` must be the exact public origin; use HTTPS outside local
+development. The sample Compose file forwards the flag.
+Existing owner-scoped `dm_` bearer keys remain supported on `/mcp` and REST;
+OAuth tokens (`mcp_`) work only on `/mcp`, not REST or other Docmost APIs.
+
+- Discovery: `/.well-known/oauth-authorization-server/mcp` and
+  `/.well-known/oauth-authorization-server`; protected-resource metadata:
+  `/.well-known/oauth-protected-resource/mcp` and
+  `/.well-known/oauth-protected-resource`. The resource is exactly
+  `${APP_URL}/mcp`; the path-specific authorization metadata reports that
+  resource as its issuer, while root discovery reports `${APP_URL}` as its
+  issuer. Protected-resource metadata advertises the path-specific issuer.
+  When enabled, unauthorized MCP requests advertise metadata via
+  `WWW-Authenticate: Bearer`. Disabled discovery/auth endpoints return JSON 404
+  and MCP does not advertise OAuth.
+- Public dynamic registration is `POST /oauth/register` (JSON); register
+  `redirect_uris` (1–10 exact loopback HTTP URLs, such as
+  `http://127.0.0.1:54321/callback`, `http://localhost:54321/callback`, or
+  `http://[::1]:54321/callback`) and `token_endpoint_auth_method: "none"`.
+  Ports/paths must exactly match registration at authorization and exchange;
+  no remote redirects, fragments, credentials, or OAuth response query fields.
+  `grant_types` may request `authorization_code` with `refresh_token`; only
+  `authorization_code` is returned and supported. Registrations expire after
+  seven days; re-register if a client is unknown.
+- Use `GET /oauth/authorize` with `response_type=code`, `client_id`,
+  `redirect_uri`, `code_challenge_method=S256`, a base64url SHA-256
+  `code_challenge`, and `resource=${APP_URL}/mcp`; `state` is echoed if
+  supplied. The resource defaults to `/mcp` if absent and must match when
+  supplied, including at the token endpoint. A real active Docmost browser
+  session is required; password login resumes consent when available, and
+  configured Google sign-in preserves consent continuation without forwarding
+  Google tokens. Google-only and signup rules remain unchanged.
+- `read` is granted by default. To offer `write`, request `scope="read write"`
+  (or `write`); the signed-in user must also check the separate write checkbox.
+  Unchecked consent grants only `read`. Document access always follows native
+  workspace and space/page permissions; an owner does not bypass private spaces
+  owned by another user. OAuth grants never provide owner/API key management.
+- Exchange at `POST /oauth/token` with `grant_type=authorization_code`,
+  `client_id`, `code`, `redirect_uri`, and `code_verifier` (43–128 unreserved
+  characters). Form-encoded and JSON bodies are accepted. Codes are single-use
+  and expire after 60 seconds; tokens are opaque, expire after one hour, and
+  are checked against active user/workspace membership on every MCP call.
+  No refresh tokens, client secrets, confidential/web clients, revocation,
+  introspection, or Google token passthrough are supported. Redis must be
+  available and shared across instances; losing it invalidates outstanding
+  registrations, consents, codes and tokens. No database migration is needed.
+- `/mcp` remains stateless Streamable HTTP JSON-RPC (POST; no SSE). MCP
+  initialize/notifications and tool boundaries are unchanged. The native
+  consent form is frame-denied and CSRF-bound to the browser; login and OAuth
+  errors must not be embedded. Keep the trusted proxy's forwarding headers
+  sanitized and use the same `APP_URL`/Google callback origin as above.
+
 ## Installation
 
 ```bash

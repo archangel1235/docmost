@@ -23,7 +23,7 @@ import {
   acceptInvitation,
   createWorkspace,
 } from "@/features/workspace/services/workspace-service.ts";
-import APP_ROUTE, { getPostLoginRedirect } from "@/lib/app-route.ts";
+import APP_ROUTE, { getPostLoginRedirect, mcpOAuthConsentFlow } from "@/lib/app-route.ts";
 import { RESET } from "jotai/utils";
 import { useTranslation } from "react-i18next";
 import { isCloud } from "@/lib/config.ts";
@@ -49,7 +49,9 @@ export default function useAuth() {
       } else if (response?.requiresMfaSetup) {
         navigate(APP_ROUTE.AUTH.MFA_SETUP_REQUIRED + window.location.search);
       } else {
-        navigate(getPostLoginRedirect());
+        const target = getPostLoginRedirect();
+        if (mcpOAuthConsentFlow(target)) window.location.assign(target);
+        else navigate(target);
       }
     } catch (err) {
       setIsLoading(false);

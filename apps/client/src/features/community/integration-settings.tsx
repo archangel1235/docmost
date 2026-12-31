@@ -450,8 +450,11 @@ function McpSettings() {
       <Endpoint value={`${window.location.origin}/mcp`} />
       <Text fw={500}>Authentication</Text>
       <Text size="sm">
-        Use an API key as <Code>Authorization: Bearer YOUR_KEY</Code>. The key’s
-        scopes determine which tools are available.
+        When MCP OAuth is enabled on the server, public native clients can
+        sign in to Docmost without an API key. Read access is the default; write
+        access requires explicit consent. Otherwise, use an owner API key as{" "}
+        <Code>Authorization: Bearer YOUR_KEY</Code>. The key’s scopes determine
+        which tools are available.
       </Text>
       <Anchor component={Link} to="/settings/api-keys">
         Manage API keys
@@ -459,7 +462,7 @@ function McpSettings() {
       <Text fw={500}>Available tools</Text>
       <Text size="sm">
         <Code>list_spaces</Code>, <Code>search_pages</Code>,{" "}
-        <Code>get_page</Code>, and for write keys, <Code>create_page</Code> and{" "}
+        <Code>get_page</Code>, and for write access, <Code>create_page</Code> and{" "}
         <Code>update_page</Code>.
       </Text>
     </Stack>

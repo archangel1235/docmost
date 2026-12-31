@@ -178,6 +178,22 @@ describe('Community Google routes', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('preserves only a fixed MCP consent continuation through Google sign-in', async () => {
+    const flow = 'f'.repeat(43);
+    const login = await app.inject({ method: 'GET', url: `/integrations/google/login?mcp=${flow}`, headers: { 'x-forwarded-proto': 'https' } });
+    const state = new URL(login.headers.location!).searchParams.get('state')!;
+    const cookie = login.cookies.find((entry) => entry.name === 'docmost_google_flow')!;
+    fetchMock.mockResolvedValueOnce(Response.json({ access_token: 'google-token' }));
+    fetchMock.mockResolvedValueOnce(Response.json({ email: 'owner@example.com', email_verified: true }));
+    const callback = await app.inject({ method: 'GET', url: `/integrations/google/callback?state=${state}&code=code`, headers: { 'x-forwarded-proto': 'https', cookie: `${cookie.name}=${cookie.value}` } });
+    expect(callback.headers.location).toBe(`/oauth/consent?flow=${flow}`);
+    expect(callback.cookies.find((entry) => entry.name === 'authToken')?.value).toBe('native-token');
+    for (const value of ['https://evil.test', '/oauth/consent?flow=bad', '//evil.test']) {
+      const invalid = await app.inject({ method: 'GET', url: `/integrations/google/login?mcp=${encodeURIComponent(value)}`, headers: { 'x-forwarded-proto': 'https' } });
+      expect(invalid.statusCode).toBe(400);
+    }
+  });
+
   it('redirects pending signup without an auth cookie and never consumes it twice', async () => {
     environment.isCommunityGoogleOnly.mockReturnValue(true);
     environment.isCommunityGoogleSignup.mockReturnValue(true);

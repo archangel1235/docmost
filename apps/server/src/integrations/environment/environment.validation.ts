@@ -76,6 +76,13 @@ export class EnvironmentVariables {
   COMMUNITY_GOOGLE_SIGNUP: string;
 
   @IsOptional()
+  @IsString()
+  @Matches(/^\s*(true|false)?\s*$/i, {
+    message: 'COMMUNITY_MCP_OAUTH_ENABLED must be true or false',
+  })
+  COMMUNITY_MCP_OAUTH_ENABLED: string;
+
+  @IsOptional()
   @IsUrl(
     { protocols: [], require_tld: true },
     {

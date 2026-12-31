@@ -5,7 +5,7 @@ import { CommunityApiService } from './community-api.service';
 const tools = [
   {
     name: 'list_spaces',
-    description: 'List spaces available to the Docmost owner.',
+    description: 'List spaces available to the authenticated Docmost user.',
     inputSchema: {
       type: 'object',
       properties: {},

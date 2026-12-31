@@ -97,6 +97,17 @@ describe("native integrations", () => {
     expect(link.getAttribute("href")).toBe("/integrations/google/login");
   });
 
+  it("preserves only a fixed MCP consent continuation in Google sign-in", async () => {
+    mockFetch({
+      "/integrations/health": { status: "ok", googleConfigured: true, googleSignup: true },
+    });
+    const flow = "f".repeat(43);
+    mount(<GoogleSignIn />, `/login?redirect=${encodeURIComponent(`/oauth/consent?flow=${flow}`)}`);
+    const link = await screen.findByRole("link", { name: "Continue with Google" });
+    expect(link.getAttribute("href")).toBe(`/integrations/google/login?mcp=${flow}`);
+    expect(screen.getByRole("link", { name: "Sign up with Google" }).getAttribute("href")).toBe(`/integrations/google/login?mcp=${flow}&signup=1`);
+  });
+
   it("hides Google sign-in when not configured and links the AGPL source", async () => {
     mockFetch({
       "/integrations/health": { status: "ok", googleConfigured: false },

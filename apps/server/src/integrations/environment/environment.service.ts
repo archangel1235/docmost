@@ -232,6 +232,12 @@ export class EnvironmentService {
         .toLowerCase() === 'true';
   }
 
+  isCommunityMcpOAuth(): boolean {
+    return String(this.getConfigValue('COMMUNITY_MCP_OAUTH_ENABLED', 'false'))
+      .trim()
+      .toLowerCase() === 'true';
+  }
+
   isSelfHosted(): boolean {
     return !this.isCloud();
   }

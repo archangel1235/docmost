@@ -13,6 +13,7 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
   Param,
   Patch,
   Post,
@@ -35,6 +36,7 @@ import { CommunityApiFilter } from './community-api.filter';
 import { CommunityApiKeys, CommunityPrincipal } from './community-api.keys';
 import { CommunityApiMcp } from './community-api.mcp';
 import { CommunityApiService } from './community-api.service';
+import { CommunityMcpOAuthService, McpOAuthError } from './community-mcp-oauth.service';
 
 type Request = FastifyRequest & {
   raw: FastifyRequest['raw'] & { workspaceId?: string };
@@ -46,6 +48,7 @@ export class CommunityApiKeyGuard implements CanActivate {
   constructor(
     private readonly keys: CommunityApiKeys,
     private readonly environment: EnvironmentService,
+    @Optional() private readonly oauth?: CommunityMcpOAuthService,
   ) {}
 
   async canActivate(context: ExecutionContext) {
@@ -53,13 +56,25 @@ export class CommunityApiKeyGuard implements CanActivate {
     origin(request, this.environment);
     const header = request.headers.authorization;
     const token =
-      typeof header === 'string' && header.startsWith('Bearer ')
-        ? header.slice(7)
+      typeof header === 'string' && /^Bearer +\S+$/i.test(header)
+        ? header.replace(/^Bearer +/i, '')
         : undefined;
-    request.communityApi = await this.keys.authenticate(
-      token,
-      request.raw.workspaceId,
-    );
+    const mcp = /^\/+mcp\/*$/.test(request.url?.split('?')[0] || '');
+    const oauthEnabled = this.environment.isCommunityMcpOAuth?.() === true || this.oauth?.enabled?.() === true;
+    try {
+      if (mcp && token?.startsWith('mcp_') && oauthEnabled && this.oauth) {
+        request.communityApi = await this.oauth.authenticate(token, request.raw.workspaceId);
+      } else {
+        request.communityApi = await this.keys.authenticate(token, request.raw.workspaceId);
+      }
+    } catch (error) {
+      if (mcp && oauthEnabled && (error instanceof McpOAuthError || (error as { getStatus?: () => number })?.getStatus?.() === 401)) {
+        const response = context.switchToHttp().getResponse<FastifyReply>();
+        const metadata = `${this.environment.getAppUrl()}/.well-known/oauth-protected-resource/mcp`;
+        response.header('WWW-Authenticate', `Bearer resource_metadata="${metadata}"${token ? ', error="invalid_token"' : ''}`);
+      }
+      throw error;
+    }
     return true;
   }
 }

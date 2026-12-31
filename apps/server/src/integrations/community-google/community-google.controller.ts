@@ -48,8 +48,13 @@ export class CommunityGoogleController {
     @Query() query: Record<string, unknown>,
   ) {
     this.requireHttps(req);
+    const mcp = query.mcp;
+    if (mcp !== undefined && (typeof mcp !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(mcp))) {
+      throw new BadRequestException('Invalid MCP sign-in continuation');
+    }
     const { state, location } = await this.google.start(
       workspace, this.callbackUrl(), query.signup === '1',
+      typeof mcp === 'string' ? `/oauth/consent?flow=${mcp}` : undefined,
     );
     res.header('Cache-Control', 'no-store');
     res.header('Referrer-Policy', 'no-referrer');
@@ -74,15 +79,16 @@ export class CommunityGoogleController {
     this.requireHttps(req);
     const browserState = req.cookies?.[COMMUNITY_GOOGLE_FLOW_COOKIE];
     let token: string | null;
+    let continuation: string | undefined;
     try {
       res.header('Cache-Control', 'no-store');
       res.header('Referrer-Policy', 'no-referrer');
-      token = await this.google.callback(
+      ({ token, continuation } = await this.google.callbackWithContinuation(
         workspace,
         this.callbackUrl(),
         query,
         browserState,
-      );
+      ));
     } finally {
       if (browserState && browserState === query.state) {
         res.clearCookie(COMMUNITY_GOOGLE_FLOW_COOKIE, { path: '/' });
@@ -98,7 +104,7 @@ export class CommunityGoogleController {
       secure: this.environment.isHttps(),
       expires: this.environment.getCookieExpiresIn(),
     });
-    return res.redirect('/', 302);
+    return res.redirect(continuation || '/', 302);
   }
 
   private callbackUrl(): string {

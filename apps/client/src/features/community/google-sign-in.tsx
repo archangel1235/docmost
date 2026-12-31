@@ -9,6 +9,8 @@ import {
 } from "@mantine/core";
 import { IconBrandGoogle } from "@tabler/icons-react";
 import { useIntegrationHealth } from "./use-integrations";
+import { mcpOAuthConsentFlow, safeRedirectPath } from "@/lib/app-route";
+import { useSearchParams } from "react-router-dom";
 
 export function GoogleSignIn({
   googleOnly = false,
@@ -18,6 +20,10 @@ export function GoogleSignIn({
   showDivider?: boolean;
 }) {
   const { data, isPending, isLoading, isError } = useIntegrationHealth();
+  const [params] = useSearchParams();
+  const flow = mcpOAuthConsentFlow(safeRedirectPath(params.get("redirect")));
+  const loginUrl = flow ? `/integrations/google/login?mcp=${flow}` : "/integrations/google/login";
+  const signupUrl = flow ? `${loginUrl}&signup=1` : "/integrations/google/login?signup=1";
   if (!googleOnly && !data?.googleConfigured && !data?.googleSignup)
     return null;
   if (googleOnly && (isPending || isLoading))
@@ -39,7 +45,7 @@ export function GoogleSignIn({
         </Alert>
         {data?.googleSignup && (
           <Anchor
-            href="/integrations/google/login?signup=1"
+            href={signupUrl}
             ta="center"
             mt="sm"
           >
@@ -53,7 +59,7 @@ export function GoogleSignIn({
     <>
       <Button
         component="a"
-        href="/integrations/google/login"
+        href={loginUrl}
         fullWidth
         variant="default"
         leftSection={<IconBrandGoogle size={18} />}
@@ -62,7 +68,7 @@ export function GoogleSignIn({
       </Button>
       {signup && (
         <Stack gap="xs" mt="md">
-          <Anchor href="/integrations/google/login?signup=1" ta="center">
+          <Anchor href={signupUrl} ta="center">
             Sign up with Google
           </Anchor>
           <Text size="sm" c="dimmed" ta="center">

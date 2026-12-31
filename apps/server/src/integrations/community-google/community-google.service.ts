@@ -32,6 +32,7 @@ type GoogleFlow = {
   verifier: string;
   expiresAt: number;
   signup?: boolean;
+  continuation?: string;
 };
 
 function randomToken(bytes = 32): string {
@@ -134,7 +135,7 @@ export class CommunityGoogleService {
     return config;
   }
 
-  async start(workspace: Workspace, callbackUrl: string, signup = false) {
+  async start(workspace: Workspace, callbackUrl: string, signup = false, continuation?: string) {
     const config = this.requireConfig();
     const state = randomToken();
     const verifier = randomToken(48);
@@ -144,6 +145,7 @@ export class CommunityGoogleService {
       verifier,
       expiresAt: Date.now() + FLOW_SECONDS * 1000,
       signup: signup === true && this.signupEnabled(),
+      ...(continuation ? { continuation } : {}),
     };
     try {
       const saved = await this.redis.set(
@@ -179,6 +181,15 @@ export class CommunityGoogleService {
     query: { state?: unknown; code?: unknown; error?: unknown },
     cookie: unknown,
   ): Promise<string | null> {
+    return (await this.callbackWithContinuation(workspace, callbackUrl, query, cookie)).token;
+  }
+
+  async callbackWithContinuation(
+    workspace: Workspace,
+    callbackUrl: string,
+    query: { state?: unknown; code?: unknown; error?: unknown },
+    cookie: unknown,
+  ): Promise<{ token: string | null; continuation?: string }> {
     const config = this.requireConfig();
     const state = single(query.state);
     const browserState = single(cookie);
@@ -210,7 +221,9 @@ export class CommunityGoogleService {
         typeof flow.workspaceId !== 'string' ||
         typeof flow.verifier !== 'string' ||
         typeof flow.expiresAt !== 'number' ||
-        (flow.signup !== undefined && typeof flow.signup !== 'boolean')
+        (flow.signup !== undefined && typeof flow.signup !== 'boolean') ||
+        (flow.continuation !== undefined && (typeof flow.continuation !== 'string' ||
+          !/^\/oauth\/consent\?flow=[A-Za-z0-9_-]{43}$/.test(flow.continuation)))
       ) {
         throw new Error('Invalid Google flow');
       }
@@ -256,7 +269,7 @@ export class CommunityGoogleService {
     }
     const normalizedEmail = normalizeEmail(email);
     if (normalizedEmail === config.ownerEmail) {
-      return this.auth.loginWithGoogleOwner(normalizedEmail, workspace);
+      return { token: await this.auth.loginWithGoogleOwner(normalizedEmail, workspace), continuation: flow.continuation };
     }
 
     if (!this.signupEnabled()) {
@@ -279,8 +292,8 @@ export class CommunityGoogleService {
       { email: normalizedEmail, sub, name },
       flow.signup === true,
     );
-    if (!user) return null;
-    return this.auth.loginWithGoogleUser(user, workspace);
+    if (!user) return { token: null };
+    return { token: await this.auth.loginWithGoogleUser(user, workspace), continuation: flow.continuation };
   }
 
   private async request(url: string, init: RequestInit): Promise<Record<string, unknown>> {
