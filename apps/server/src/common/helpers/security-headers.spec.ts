@@ -48,6 +48,17 @@ describe('resolveFrameHeadersForPath', () => {
     ]);
   });
 
+  it('keeps the consent form policy when enforcing the frame restriction', () => {
+    const form = "default-src 'none'; form-action 'self' http://localhost:4321";
+    expect(resolveFrameHeadersForPath('/oauth/consent', configured, form)).toEqual([
+      { name: 'X-Frame-Options', value: 'DENY' },
+      {
+        name: 'Content-Security-Policy',
+        value: `${form}, frame-ancestors 'none'`,
+      },
+    ]);
+  });
+
   it('does not match an unrelated path that merely contains the prefix', () => {
     expect(
       resolveFrameHeadersForPath('/oauth/consenting-adults', configured),

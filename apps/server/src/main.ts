@@ -89,7 +89,11 @@ async function bootstrap() {
       }
       const path = req.url.split('?')[0];
       // Force-denies the oauth consent screen even when the global frame header is absent.
-      for (const header of resolveFrameHeadersForPath(path, frameHeader)) {
+      for (const header of resolveFrameHeadersForPath(
+        path,
+        frameHeader,
+        reply.getHeader('Content-Security-Policy'),
+      )) {
         reply.header(header.name, header.value);
       }
       done(null, payload);
