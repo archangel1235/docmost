@@ -8,6 +8,7 @@ import { IPagination } from "@/lib/types";
 import {
   invalidateOnCreatePage,
   invalidateOnDeletePage,
+  RECENTLY_VIEWED_PAGES_KEY,
   refreshPageTrashQueries,
   updateCacheOnMovePage,
   invalidateOnUpdatePage,
@@ -37,12 +38,16 @@ export const useQuerySubscription = () => {
   tRef.current = t;
 
   React.useEffect(() => {
-    socket?.on("message", (event) => {
-      const data: WebSocketEvent = event;
-
+    const refreshAccess = () => {
+      void queryClient.resetQueries({ queryKey: RECENTLY_VIEWED_PAGES_KEY });
+    };
+    const onMessage = (data: WebSocketEvent) => {
       let entity = null;
 
       switch (data.operation) {
+        case "accessChanged":
+          refreshAccess();
+          break;
         case "invalidate":
           queryClient.invalidateQueries({
             queryKey: [...data.entity, data.id].filter(Boolean),
@@ -109,7 +114,10 @@ export const useQuerySubscription = () => {
           break;
         }
         case "addTreeNode":
-          invalidateOnCreatePage(data.payload.data);
+          invalidateOnCreatePage({
+            ...data.payload.data,
+            title: data.payload.data.name,
+          });
           if (data.payload.restored) refreshPageTrashQueries(data.spaceId);
           break;
         case "moveTreeNode":
@@ -150,6 +158,7 @@ export const useQuerySubscription = () => {
               data.id,
               data.payload.title,
               data.payload.icon,
+              data.payload.updatedAt,
             );
           }
           break;
@@ -198,12 +207,20 @@ export const useQuerySubscription = () => {
           ) {
             navigateRef.current(APP_ROUTE.HOME);
             notifications.show({
+              // a notice, not a success, so no tick
+              color: "gray",
               message: tRef.current("This space was deleted"),
             });
           }
           break;
         }
       }
-    });
+    };
+    socket?.on("message", onMessage);
+    socket?.on("connect", refreshAccess);
+    return () => {
+      socket?.off("message", onMessage);
+      socket?.off("connect", refreshAccess);
+    };
   }, [queryClient, socket]);
 };

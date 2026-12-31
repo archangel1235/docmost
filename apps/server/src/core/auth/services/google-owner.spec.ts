@@ -15,7 +15,7 @@ describe('native Google owner authentication', () => {
     repo = { findByEmail: jest.fn(async () => user), updateLastLogin: jest.fn() };
     session = { createSessionAndToken: jest.fn().mockResolvedValue('native-token') };
     audit = { setActorId: jest.fn(), log: jest.fn() };
-    auth = new AuthService({} as any, {} as any, session as any, {} as any, repo as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, audit as any, {} as any);
+    auth = new AuthService({} as any, {} as any, session as any, {} as any, repo as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, audit as any, {} as any, {} as any);
   });
 
   it('creates a normal session without passwords for the verified workspace owner and permits native SSO enforcement', async () => {

@@ -8,7 +8,6 @@ import {
 import {
   IconBrightnessFilled,
   IconBrush,
-  IconCheck,
   IconChevronDown,
   IconDeviceDesktop,
   IconLogout,
@@ -26,6 +25,7 @@ import { Link } from "react-router-dom";
 import APP_ROUTE from "@/lib/app-route.ts";
 import useAuth from "@/features/auth/hooks/use-auth.ts";
 import { CustomAvatar } from "@/components/ui/custom-avatar.tsx";
+import { OptionCheck } from "@/components/ui/option-check";
 import { useTranslation } from "react-i18next";
 import { AvatarIconType } from "@/features/attachments/types/attachment.types.ts";
 import { COMMUNITY_SOURCE } from "@/features/community/integration-service";
@@ -139,7 +139,7 @@ export default function TopMenu() {
                 onClick={() => setColorScheme("light")}
                 leftSection={<IconSun size={16} />}
                 rightSection={
-                  colorScheme === "light" ? <IconCheck size={16} /> : null
+                  colorScheme === "light" ? <OptionCheck /> : null
                 }
               >
                 {t("Light")}
@@ -148,7 +148,7 @@ export default function TopMenu() {
                 onClick={() => setColorScheme("dark")}
                 leftSection={<IconMoon size={16} />}
                 rightSection={
-                  colorScheme === "dark" ? <IconCheck size={16} /> : null
+                  colorScheme === "dark" ? <OptionCheck /> : null
                 }
               >
                 {t("Dark")}
@@ -157,7 +157,7 @@ export default function TopMenu() {
                 onClick={() => setColorScheme("auto")}
                 leftSection={<IconDeviceDesktop size={16} />}
                 rightSection={
-                  colorScheme === "auto" ? <IconCheck size={16} /> : null
+                  colorScheme === "auto" ? <OptionCheck /> : null
                 }
               >
                 {t("System settings")}

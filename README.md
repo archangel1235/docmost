@@ -12,7 +12,7 @@
 
 ## Getting started
 
-This repository is a modified community fork based on [upstream Docmost](https://github.com/docmost/docmost) `v0.98.2`. It is not affiliated with or supported by the upstream project; the upstream [documentation](https://docmost.com/docs) and [cloud version](https://docmost.com/pricing) describe the upstream product and may differ from this fork.
+This repository is a modified community fork with community changes from [upstream Docmost v0.99.0](https://github.com/docmost/docmost/commit/793705123521bbce4e5de9589a0a2d444921cd73). It is not affiliated with or supported by the upstream project; the upstream [documentation](https://docmost.com/docs) and [cloud version](https://docmost.com/pricing) describe the upstream product and may differ from this fork.
 
 This checkout provides community features. Use the upstream documentation as a reference, not as a guarantee that a feature exists in this fork.
 

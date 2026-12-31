@@ -52,6 +52,15 @@ describe('htmlToMarkdown', () => {
     ]);
   });
 
+  it('keeps a formula with "<" inside the title of a details block', () => {
+    const markdown = htmlToMarkdown(
+      '<details><summary data-type="detailsSummary">If <span data-type="mathInline" data-katex="true">x&lt;y</span></summary>' +
+        '<div data-type="detailsContent"><p>Body</p></div></details>',
+    );
+
+    expect(markdown).toContain('<summary>If $x&lt;y$</summary>');
+  });
+
   it('exports each tab as a level 4 heading followed by its content', () => {
     const markdown = htmlToMarkdown(
       '<div data-type="tabs">' +

@@ -1,11 +1,13 @@
 import { useParams } from "react-router-dom";
 import { usePageQuery } from "@/features/page/queries/page-query";
+import { usePageVisit } from "@/features/page/hooks/use-page-visit";
 import { FullEditor } from "@/features/editor/full-editor";
 import { PagesByLabelContext } from "@/features/editor/components/pages-by-label/pages-by-label-context";
 import { TitleEditor } from "@/features/editor/title-editor";
 import HistoryModal from "@/features/page-history/components/history-modal";
 import PageHeader from "@/features/page/components/header/page-header.tsx";
 import { extractPageSlugId } from "@/lib";
+import { getBlockingError } from "@/lib/api-error";
 import { useGetSpaceBySlugQuery } from "@/features/space/queries/space-query.ts";
 import SpaceArchivedNotice from "@/features/space/components/space-archived-notice.tsx";
 import { useCommentDeepLink } from "@/features/comment/hooks/use-comment-deep-link";
@@ -67,15 +69,13 @@ function PageContent({ pageSlug }: { pageSlug: string | undefined }) {
   const { t } = useTranslation();
   const { spaceSlug } = useParams();
   const pageId = extractPageSlugId(pageSlug);
-  const {
-    data: page,
-    isPending,
-    error: pageError,
-    refetch: refetchPage,
-  } = usePageQuery({ pageId });
+  const pageQuery = usePageQuery({ pageId });
+  const { data: page, isPending, refetch: refetchPage } = pageQuery;
+  const pageError = getBlockingError(pageQuery);
   usePageEditLockCheck(page?.id ?? pageId);
   const spaceQuery = useGetSpaceBySlugQuery(page?.space?.slug ?? spaceSlug);
   const { data: space } = spaceQuery;
+  usePageVisit(pageId, pageError || spaceQuery.error ? undefined : page, space);
   const { exportDisabledLabel } = useExportDisabled(page?.space?.slug);
   useDisablePrint(exportDisabledLabel);
   const setAsideState = useSetAtom(asideStateAtom);

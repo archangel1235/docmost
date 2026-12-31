@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
     BETA_BASE_FORMS,
     UNSPLASH_ACCESS_KEY,
     DISABLE_LINK_PREVIEWS,
+    DISABLE_INVITATION_MESSAGES,
   } = loadEnv(mode, envPath, "");
 
   return {
@@ -42,6 +43,7 @@ export default defineConfig(({ mode }) => {
         BETA_BASE_FORMS,
         UNSPLASH_ENABLED: UNSPLASH_ACCESS_KEY?.trim() ? "true" : undefined,
         DISABLE_LINK_PREVIEWS,
+        DISABLE_INVITATION_MESSAGES,
       },
       APP_VERSION: JSON.stringify(process.env.npm_package_version),
     },

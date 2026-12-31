@@ -1,4 +1,5 @@
-import { Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { usePrintColorScheme } from "@/hooks/use-print-color-scheme";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "@/components/layouts/global/layout.tsx";
 import WorkspaceLocaleLayout from "@/features/workspace/components/workspace-locale-layout.tsx";
@@ -101,6 +102,10 @@ const Integrations = lazyWithPrefetch(
 const Connections = lazyWithPrefetch(
   () => import("@/features/integration/pages/connections.tsx"),
 );
+// Dev-only component gallery; production builds drop it.
+const UiKitPage = import.meta.env.DEV
+  ? lazy(() => import("@/theme/ui-kit/ui-kit-page"))
+  : null;
 
 function LegacyAi() {
   const [params] = useSearchParams();
@@ -112,6 +117,7 @@ export default function App() {
   const { t } = useTranslation();
   useRedirectToCloudSelect();
   useTrackOrigin();
+  usePrintColorScheme();
 
   useEffect(() => {
     // the dev server would transform every route module on each reload
@@ -189,6 +195,7 @@ export default function App() {
         )}
 
         <Route path={"/pdf-render/:pageId"} element={<PdfRenderPage />} />
+        {UiKitPage && <Route path={"/dev/ui-kit"} element={<UiKitPage />} />}
         <Route path={"/p/:pageSlug"} element={<PageRedirect />} />
         <Route
           path={"/integrations/slack/link"}

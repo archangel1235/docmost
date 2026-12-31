@@ -77,6 +77,16 @@ import { requestMicrosoftPicker } from "@/features/microsoft/atoms/microsoft-ato
 import { isCloud } from "@/lib/config";
 import { Feature } from "@/features/community/compat";
 
+export const TEMPLATE_EXCLUDED_SLASH_ITEMS = new Set([
+  "Synced block",
+  "Base (Inline)",
+  "Kanban",
+  "Calendar",
+  "Timeline",
+  "Form",
+  "SharePoint file"
+]);
+
 const CommandGroups: SlashMenuGroupedItemsType = {
   basic: [
     {

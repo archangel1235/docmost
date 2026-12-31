@@ -10,11 +10,13 @@ import React, {
 import {
   MessageType,
   WebSocketStatus,
+  onAuthenticationFailedParameters,
   onStatelessParameters,
 } from "@hocuspocus/provider";
 import type { Doc as YDoc } from "yjs";
 import type { PageDraftCache } from "./hooks/page-draft-cache";
 import { notifications } from "@mantine/notifications";
+import { NOTIFICATION_KEY } from "@/features/notification/queries/notification-query";
 import {
   HocuspocusProviderWebsocketComponent,
   HocuspocusRoom,
@@ -50,6 +52,7 @@ import {
   showReadOnlyCommentPopupAtom,
 } from "@/features/comment/atoms/comment-atom";
 import CommentDialog from "@/features/comment/components/comment-dialog";
+import { BlockHandle } from "@/features/editor/components/block-handle/block-handle";
 import { EditorBubbleMenu } from "@/features/editor/components/bubble-menu/bubble-menu";
 import { ReadonlyBubbleMenu } from "@/features/editor/components/bubble-menu/readonly-bubble-menu";
 import TableMenu from "@/features/editor/components/table/table-menu.tsx";
@@ -74,6 +77,7 @@ import { useSearchNavigationParams } from "@/features/editor/components/search-a
 import { useDebouncedCallback, useDocumentVisibility } from "@mantine/hooks";
 import { useIdle } from "@/hooks/use-idle.ts";
 import { queryClient } from "@/main.tsx";
+import { redirectToLogin } from "@/lib/api-client";
 import { IPage } from "@/features/page/types/page.types.ts";
 import { useParams, useSearchParams } from "react-router-dom";
 import { extractPageSlugId, platformModifierKey } from "@/lib";
@@ -174,12 +178,19 @@ export default function PageEditor({
           error: Object.assign(new Error("Forbidden"), { status: 403 }),
         });
     }
-    if (access === "none") localDoc?.discardRejectedChanges(true);
+    if (access === "none") {
+      localDoc?.discardRejectedChanges(true);
+      void queryClient.resetQueries({ queryKey: NOTIFICATION_KEY });
+    }
   };
 
   const handleStateless = ({ payload }: onStatelessParameters) => {
     try {
       const message = JSON.parse(payload);
+      if (message?.type === "session.ended") {
+        redirectToLogin({ loggedOut: true });
+        return;
+      }
       if (message?.type === "page.permissions") {
         restrictPage(message.access);
         return;
@@ -200,7 +211,13 @@ export default function PageEditor({
     }
   };
 
-  const handleAuthenticationFailed = () => {
+  const handleAuthenticationFailed = ({
+    reason,
+  }: onAuthenticationFailedParameters) => {
+    if (reason === "session.ended") {
+      redirectToLogin({ loggedOut: true });
+      return;
+    }
     const payload = jwtDecode(collabQuery?.token);
     const now = Date.now().valueOf() / 1000;
     const isTokenExpired = now >= payload.exp;
@@ -595,6 +612,7 @@ function CollabPageEditor({
         <MicrosoftFullscreenModal />
         {editor && canType && editorIsEditable && (
           <div>
+            <BlockHandle editor={editor} />
             <EditorLinkMenu editor={editor} />
             <EditorBubbleMenu editor={editor} />
             <TableMenu editor={editor} />

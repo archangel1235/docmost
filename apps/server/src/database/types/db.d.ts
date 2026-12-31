@@ -347,6 +347,7 @@ export interface PageTransclusions {
 }
 
 export interface PageHistory {
+  attributions: Json | null;
   content: Json | null;
   contributorIds: Generated<string[] | null>;
   coverPhoto: string | null;
@@ -362,6 +363,13 @@ export interface PageHistory {
   updatedAt: Generated<Timestamp>;
   version: number | null;
   workspaceId: string;
+}
+
+export interface PageHistoryPending {
+  attributions: Json;
+  pageCreatedAt: Timestamp;
+  pageId: string;
+  updatedAt: Timestamp;
 }
 
 export interface Pages {
@@ -699,6 +707,12 @@ export interface PageVerifications {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface PageVisits {
+  pageId: string;
+  userId: string;
+  visitedAt: Generated<Timestamp>;
+}
+
 export interface PageVerifiers {
   id: Generated<string>;
   pageVerificationId: string;
@@ -892,9 +906,11 @@ export interface DB {
   pageTransclusions: PageTransclusions;
   pagePermissions: PagePermissions;
   pageHistory: PageHistory;
+  pageHistoryPending: PageHistoryPending;
   pageLabels: PageLabels;
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;
+  pageVisits: PageVisits;
   pages: Pages;
   publicSpaces: PublicSpaces;
   scimTokens: ScimTokens;

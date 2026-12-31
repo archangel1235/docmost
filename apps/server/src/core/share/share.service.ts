@@ -21,12 +21,12 @@ import {
 import { Node } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import { ShareRepo } from '@docmost/db/repos/share/share.repo';
+import { pageShareQuery } from '@docmost/db/repos/share/page-share-query';
 import { PagePermissionRepo } from '@docmost/db/repos/page/page-permission.repo';
 import { updateAttachmentAttr, updateAttachmentUrl } from './share.util';
 import { Page } from '@docmost/db/types/entity.types';
 import { getCoverAttachmentId } from '../page/page-cover.utils';
 import { validate as isValidUUID } from 'uuid';
-import { sql } from 'kysely';
 import { TransclusionService } from '../page/transclusion/transclusion.service';
 import { TransclusionLookup } from '../page/transclusion/transclusion.types';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
@@ -45,17 +45,7 @@ export class ShareService {
   ) {}
 
   async getShares(userId: string, pagination: PaginationOptions) {
-    const result = await this.shareRepo.getShares(userId, pagination);
-    const accessiblePageIds = new Set(
-      await this.pagePermissionRepo.filterAccessiblePageIds({
-        pageIds: result.items.map((share) => share.pageId),
-        userId,
-      }),
-    );
-    result.items = result.items.filter((share) =>
-      accessiblePageIds.has(share.pageId),
-    );
-    return result;
+    return this.shareRepo.getShares(userId, pagination);
   }
 
   async getShareTree(shareId: string, workspaceId: string) {
@@ -93,21 +83,43 @@ export class ShareService {
     const { authUserId, workspaceId, page, createShareDto } = opts;
 
     try {
-      const shares = await this.shareRepo.findByPageId(page.id);
-      if (shares) {
-        return shares;
-      }
+      return await this.db
+        .transaction()
+        .setIsolationLevel('read committed')
+        .execute(async (trx) => {
+          // The first share has no row to lock. Lock the page, then read the
+          // share in a fresh snapshot after any concurrent creator commits.
+          const current = await this.pageRepo.findById(page.id, {
+            withLock: true,
+            trx,
+          });
+          if (
+            !current ||
+            current.deletedAt ||
+            current.workspaceId !== workspaceId ||
+            current.spaceId !== page.spaceId
+          ) {
+            throw new NotFoundException('Page not found');
+          }
 
-      return await this.shareRepo.insertShare({
-        key: nanoIdGen().toLowerCase(),
-        pageId: page.id,
-        includeSubPages: createShareDto.includeSubPages ?? false,
-        searchIndexing: createShareDto.searchIndexing ?? false,
-        creatorId: authUserId,
-        spaceId: page.spaceId,
-        workspaceId,
-      });
+          const existing = await this.shareRepo.findByPageId(page.id, { trx });
+          if (existing) return existing;
+
+          return this.shareRepo.insertShare(
+            {
+              key: nanoIdGen().toLowerCase(),
+              pageId: page.id,
+              includeSubPages: createShareDto.includeSubPages ?? false,
+              searchIndexing: createShareDto.searchIndexing ?? false,
+              creatorId: authUserId,
+              spaceId: page.spaceId,
+              workspaceId,
+            },
+            trx,
+          );
+        });
     } catch (err) {
+      if (err instanceof NotFoundException) throw err;
       this.logger.error(err);
       throw new BadRequestException('Failed to share page');
     }
@@ -171,73 +183,30 @@ export class ShareService {
   }
 
   async getShareForPage(pageId: string, workspaceId: string) {
-    // here we try to check if a page was shared directly or if it inherits the share from its closest shared ancestor
-    const share = await this.db
-      .withRecursive('page_hierarchy', (cte) =>
-        cte
-          .selectFrom('pages')
-          .leftJoin('shares', 'shares.pageId', 'pages.id')
-          .select([
-            'pages.id',
-            'pages.slugId',
-            'pages.title',
-            'pages.icon',
-            'pages.parentPageId',
-            'pages.spaceId as pageSpaceId',
-            sql`0`.as('level'),
-            'shares.id as shareId',
-            'shares.key as shareKey',
-            'shares.includeSubPages',
-            'shares.searchIndexing',
-            'shares.creatorId',
-            'shares.spaceId',
-            'shares.workspaceId',
-            'shares.createdAt',
-          ])
-          .where(isValidUUID(pageId) ? 'pages.id' : 'pages.slugId', '=', pageId)
-          .where('pages.deletedAt', 'is', null)
-          .unionAll(
-            (union) =>
-              union
-                .selectFrom('pages as p')
-                .innerJoin('page_hierarchy as ph', 'ph.parentPageId', 'p.id')
-                .leftJoin('shares as s', 's.pageId', 'p.id')
-                .select([
-                  'p.id',
-                  'p.slugId',
-                  'p.title',
-                  'p.icon',
-                  'p.parentPageId',
-                  'p.spaceId as pageSpaceId',
-                  sql`ph.level + 1`.as('level'),
-                  's.id as shareId',
-                  's.key as shareKey',
-                  's.includeSubPages',
-                  's.searchIndexing',
-                  's.creatorId',
-                  's.spaceId',
-                  's.workspaceId',
-                  's.createdAt',
-                ])
-                .where('p.deletedAt', 'is', null)
-                .whereRef('p.spaceId', '=', 'ph.pageSpaceId')
-                .where(sql`ph.share_id`, 'is', null) // stop if share found
-                .where(sql`ph.level`, '<', sql`25`), // prevent loop
-          ),
-      )
-      .selectFrom('page_hierarchy')
-      .selectAll()
-      .where('shareId', 'is not', null)
+    const share = await pageShareQuery(this.db, pageId, workspaceId)
+      .innerJoin('pages as p', 'p.id', 's.pageId')
+      .select([
+        'p.id',
+        'p.slugId',
+        'p.title',
+        'p.icon',
+        's.level',
+        's.id as shareId',
+        's.key as shareKey',
+        's.includeSubPages',
+        's.searchIndexing',
+        's.creatorId',
+        's.spaceId',
+        's.workspaceId',
+        's.createdAt',
+      ])
+      // Show the setting that applies when duplicate shares disagree.
+      .orderBy((eb) => eb('s.includeSubPages', 'is', true), 'desc')
+      .orderBy('s.id')
       .limit(1)
       .executeTakeFirst();
 
-    if (!share || share.workspaceId !== workspaceId) {
-      return undefined;
-    }
-
-    if ((share.level as number) > 0 && !share.includeSubPages) {
-      return undefined;
-    }
+    if (!share) return undefined;
 
     return {
       id: share.shareId,

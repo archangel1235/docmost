@@ -17,7 +17,7 @@ import { API_PREFIX_EXCLUDED_ROUTES } from './main-routing';
 import {
   overrideRequestIp,
   resolveFrameHeader,
-  resolveFrameHeadersForPath,
+  resolveSecurityHeadersForPath,
 } from './common/helpers';
 
 // Provider redirects land on the central app host, outside any workspace.
@@ -89,7 +89,7 @@ async function bootstrap() {
       }
       const path = req.url.split('?')[0];
       // Force-denies the oauth consent screen even when the global frame header is absent.
-      for (const header of resolveFrameHeadersForPath(
+      for (const header of resolveSecurityHeadersForPath(
         path,
         frameHeader,
         reply.getHeader('Content-Security-Policy'),

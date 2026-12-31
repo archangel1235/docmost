@@ -154,7 +154,8 @@ describe('AuthController', () => {
     }
     expect(response.setCookie).not.toHaveBeenCalled();
     auth.getCollabToken.mockResolvedValueOnce({ token: 'collab' });
-    await expect(controller.collabToken(user, workspace)).resolves.toEqual({ token: 'collab' });
+    await expect(controller.collabToken(user, workspace, request)).resolves.toEqual({ token: 'collab' });
+    expect(auth.getCollabToken).toHaveBeenCalledWith(user, workspace.id, 'session-1');
     await controller.logout(user, request, reply);
     expect(sessions.revokeSession).toHaveBeenCalledWith('session-1', user.id, workspace.id);
   });

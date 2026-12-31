@@ -30,22 +30,22 @@ export default function WorkspaceSettings() {
 
           {isBetaPublicSpaces() && (
             <>
-              <Divider my="md" />
+              <Divider my="lg" />
               <AllowPublicSpaces />
             </>
           )}
 
           {isCloud() && (
             <>
-              <Divider my="md" />
+              <Divider my="lg" />
               <ManageHostname />
             </>
           )}
 
-          <Divider my="md" />
+          <Divider my="lg" />
           <WorkspaceDefaultLanguage />
 
-          <Divider my="md" />
+          <Divider my="lg" />
           <WorkspaceDefaultPageEditMode />
         </>
       )}

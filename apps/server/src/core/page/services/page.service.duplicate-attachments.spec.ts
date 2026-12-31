@@ -8,6 +8,7 @@ const FILE_ID = '019a1f00-0000-7000-8000-0000000000aa';
 const IMAGE_ID = '019a1f00-0000-7000-8000-0000000000bb';
 const OUTSIDE_PAGE_ID = '019a1f00-0000-7000-8000-000000000004';
 const OUTSIDE_ID = '019a1f00-0000-7000-8000-0000000000cc';
+const CHILD_PAGE_ID = '019a1f00-0000-7000-8000-000000000007';
 
 const user = { id: USER_ID, workspaceId: WORKSPACE_ID } as any;
 
@@ -67,6 +68,7 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
 
   const inserted: any[] = [];
   const trx = {
+    selectFrom: (_table: string) => selectQuery,
     insertInto: () => ({
       values: (values: any) => ({
         execute: async () => {
@@ -84,20 +86,24 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
       ...extraRows,
     ],
   };
+  const setIsolationLevel = jest.fn(() => ({
+    execute: (callback: (t: unknown) => Promise<unknown>) => callback(trx),
+  }));
   const db = {
-    transaction: () => ({
-      execute: (callback: (t: unknown) => Promise<unknown>) => callback(trx),
-    }),
-    selectFrom: () => selectQuery,
+    transaction: () => ({ setIsolationLevel }),
     insertInto: () => ({
       values: () => ({ execute: async () => undefined }),
     }),
   };
   const pageRepo = {
+    insertPageCopies: jest.fn(async (copies) => {
+      inserted.push(copies);
+    }),
     getPageAndDescendants: jest.fn(async () => [page]),
     findById: jest.fn(async () => page),
   };
   const pagePermissionRepo = {
+    filterAccessiblePageIds: jest.fn(async ({ pageIds }: { pageIds: string[] }) => pageIds),
     copyRestrictions: jest.fn(async () => 0),
   };
   const labelRepo = { copyLabelsToPages: jest.fn(async () => undefined) };
@@ -107,6 +113,8 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
   };
   const storageService = { copy: jest.fn(async () => undefined) };
   const eventEmitter = { emit: jest.fn() };
+  const history = { enqueueNewPages: jest.fn() };
+  const ws = { emitPageEvent: jest.fn() };
 
   const service = new PageService(
     pageRepo as any,
@@ -122,20 +130,98 @@ function makeService(pageContent: any = content, extraRows: any[] = []) {
     {} as any,
     transclusionService as any,
     labelRepo as any,
+    ws as any,
     {} as any,
     {} as any,
     {} as any,
     {} as any,
-    {} as any,
+    history as any,
   );
-  jest
-    .spyOn(service as any, 'filterAccessibleTreePages')
-    .mockResolvedValue([page]);
-
-  return { service, page, inserted, storageService };
+  return {
+    service,
+    page,
+    inserted,
+    storageService,
+    pageRepo,
+    pagePermissionRepo,
+    history,
+    ws,
+    trx,
+    setIsolationLevel,
+  };
 }
 
-describe('PageService.duplicatePage attachments', () => {
+describe('PageService.duplicatePage', () => {
+  it('copies the metadata of the permitted pages in the transaction creating the copies', async () => {
+    const { service, page, inserted, pageRepo, pagePermissionRepo, trx, setIsolationLevel } = makeService();
+    const privateChild = { ...page, id: OUTSIDE_PAGE_ID, parentPageId: page.id };
+    const grandchild = {
+      ...page, id: '019a1f00-0000-7000-8000-000000000007', parentPageId: privateChild.id,
+    };
+    pageRepo.getPageAndDescendants.mockResolvedValueOnce([page, privateChild, grandchild]);
+    pagePermissionRepo.filterAccessiblePageIds.mockResolvedValueOnce([page.id, grandchild.id]);
+
+    await service.duplicatePage(page, undefined, user);
+
+    expect(setIsolationLevel).toHaveBeenCalledWith('repeatable read');
+    expect(pagePermissionRepo.filterAccessiblePageIds).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: user.id, trx }),
+    );
+    expect(inserted[0]).toHaveLength(1);
+    expect(pageRepo.insertPageCopies).toHaveBeenCalledWith(inserted[0], undefined, trx);
+  });
+
+  it('records the source of a copied page without inheriting prior edits', async () => {
+    const { service, page, inserted, history, pageRepo, trx } = makeService();
+    page.pendingHistoryAttributions = [{ userId: 'prior', source: 'editor' }];
+    await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+    const [copy] = inserted[0];
+    expect(copy).not.toHaveProperty('pendingHistoryAttributions');
+    expect(pageRepo.insertPageCopies).toHaveBeenCalledWith(
+      [copy],
+      { source: 'mcp', userId: USER_ID },
+      trx,
+    );
+    expect(history.enqueueNewPages).toHaveBeenCalledWith([copy.id]);
+  });
+
+  it('adds only copies made by a tool to open page trees', async () => {
+    const { service, page, inserted, pageRepo, ws } = makeService();
+    const child = { ...page, id: CHILD_PAGE_ID, parentPageId: page.id };
+    pageRepo.getPageAndDescendants.mockResolvedValue([page, child]);
+    pageRepo.findById.mockImplementation(async (id?: string) =>
+      inserted[0].find((copy) => copy.id === id),
+    );
+
+    await service.duplicatePage(page, undefined, user);
+    expect(ws.emitPageEvent).not.toHaveBeenCalled();
+
+    inserted.length = 0;
+    await service.duplicatePage(page, undefined, user, { source: 'mcp' });
+
+    const [copy] = inserted[0];
+    expect(ws.emitPageEvent.mock.calls).toEqual([
+      [
+        SPACE_ID,
+        copy.id,
+        {
+          operation: 'addTreeNode',
+          spaceId: SPACE_ID,
+          payload: {
+            parentId: null,
+            data: expect.objectContaining({
+              id: copy.id,
+              name: copy.title,
+              position: copy.position,
+              hasChildren: true,
+            }),
+          },
+        },
+      ],
+    ]);
+  });
+
   it('points file and image nodes at the copied attachments', async () => {
     const { service, page, inserted } = makeService();
 
@@ -155,7 +241,7 @@ describe('PageService.duplicatePage attachments', () => {
   });
 
   it('records the duplicating user as creator of the copied files', async () => {
-    const { service, page } = makeService();
+    const { service, page, trx } = makeService();
     const otherUser = '019a1f00-0000-7000-8000-000000000006';
     const rows = [
       makeAttachmentRow(FILE_ID, 'report.pdf'),
@@ -166,7 +252,8 @@ describe('PageService.duplicatePage attachments', () => {
       where: () => selectQuery,
       execute: async () => rows,
     };
-    (service as any).db.selectFrom = () => selectQuery;
+    const selectFrom = trx.selectFrom;
+    trx.selectFrom = (table) => table === 'attachments' ? selectQuery : selectFrom(table);
     const attachmentInserts: any[] = [];
     (service as any).db.insertInto = () => ({
       values: (values: any) => ({

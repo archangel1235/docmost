@@ -21,11 +21,13 @@ import {
   PageHistoryIdDto,
   PageIdDto,
   PageInfoDto,
+  PageVisitDto,
 } from './dto/page.dto';
 import { PageHistoryService } from './services/page-history.service';
 import { AuthUser } from '../../common/decorators/auth-user.decorator';
 import { AuthWorkspace } from '../../common/decorators/auth-workspace.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RequireSessionAuth } from '../../common/decorators/require-session-auth.decorator';
 import { OAuthScope } from '../../common/decorators/oauth-scope.decorator';
 import { PaginationOptions } from '@docmost/db/pagination/pagination-options';
 import { Page, User, Workspace } from '@docmost/db/types/entity.types';
@@ -73,7 +75,11 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('/info')
   @OAuthScope('read')
-  async getPage(@Body() dto: PageInfoDto, @AuthUser() user: User) {
+  async getPage(
+    @Body() dto: PageInfoDto,
+    @AuthUser() user: User,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const page = await this.pageRepo.findById(dto.pageId, {
       includeSpace: true,
       includeContent: true,
@@ -83,7 +89,11 @@ export class PageController {
       includeDeletedBy: true,
     });
 
-    if (!page) {
+    if (
+      !page ||
+      page.workspaceId !== workspace.id ||
+      user.workspaceId !== workspace.id
+    ) {
       throw new NotFoundException('Page not found');
     }
 
@@ -130,20 +140,15 @@ export class PageController {
   async addPageLabels(
     @Body() dto: AddLabelsDto,
     @AuthUser() user: User,
-    @AuthWorkspace() workspace: Workspace,
   ) {
     const page = await this.pageRepo.findById(dto.pageId);
-    if (!page || page.deletedAt) {
+    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page not found');
     }
 
     await this.pageAccessService.validateCanEdit(page, user);
 
-    return this.labelService.addLabelsToPage(
-      page.id,
-      dto.names,
-      workspace.id,
-    );
+    return this.labelService.addLabelsToPage(page, dto.names);
   }
 
   @HttpCode(HttpStatus.OK)
@@ -153,17 +158,13 @@ export class PageController {
     @AuthUser() user: User,
   ) {
     const page = await this.pageRepo.findById(dto.pageId);
-    if (!page || page.deletedAt) {
+    if (!page || page.deletedAt || page.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page not found');
     }
 
     await this.pageAccessService.validateCanEdit(page, user);
 
-    await this.labelService.removeLabelFromPage(
-      page.id,
-      dto.labelId,
-      page.workspaceId,
-    );
+    await this.labelService.removeLabelFromPage(page, dto.labelId);
   }
 
   @ApiKeyScope('read')
@@ -335,7 +336,7 @@ export class PageController {
           'Only space admins can permanently delete pages',
         );
       }
-      await this.pageService.forceDelete(deletePageDto.pageId, workspace.id);
+      await this.pageService.forceDelete(page, workspace.id);
 
       this.auditService.log({
         event: AuditEvent.PAGE_DELETED,
@@ -355,11 +356,7 @@ export class PageController {
       // User with edit permission can delete
       await this.pageAccessService.validateCanEdit(page, user);
 
-      await this.pageService.removePage(
-        deletePageDto.pageId,
-        user.id,
-        workspace.id,
-      );
+      await this.pageService.removePage(page, user.id, workspace.id);
 
       this.auditService.log({
         event: AuditEvent.PAGE_TRASHED,
@@ -418,6 +415,20 @@ export class PageController {
     return this.pageRepo.findById(pageIdDto.pageId, {
       includeHasChildren: true,
     });
+  }
+
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('visit')
+  async recordPageVisit(@Body() dto: PageVisitDto, @AuthUser() user: User) {
+    await this.pageRepo.recordPageVisit(user.id, user.workspaceId, dto.pageId);
+  }
+
+  @RequireSessionAuth()
+  @HttpCode(HttpStatus.OK)
+  @Post('recently-viewed')
+  async getRecentlyViewedPages(@AuthUser() user: User) {
+    return this.pageRepo.getRecentlyViewedPages(user.id, user.workspaceId);
   }
 
   @ApiKeyScope('read')
@@ -661,9 +672,12 @@ export class PageController {
   @HttpCode(HttpStatus.OK)
   @Post('duplicate')
   @OAuthScope('write')
-  async duplicatePage(@Body() dto: DuplicatePageDto, @AuthUser() user: User) {
+  async duplicatePage(
+    @Body() dto: DuplicatePageDto,
+    @AuthUser() user: User,
+  ) {
     const copiedPage = await this.pageRepo.findById(dto.pageId);
-    if (!copiedPage) {
+    if (!copiedPage || copiedPage.workspaceId !== user.workspaceId) {
       throw new NotFoundException('Page to copy not found');
     }
 

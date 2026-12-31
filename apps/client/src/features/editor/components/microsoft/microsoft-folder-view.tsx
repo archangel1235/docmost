@@ -22,6 +22,7 @@ import {
 } from "@/features/microsoft/atoms/microsoft-atoms";
 import { useM365Folder } from "@/features/microsoft/queries/microsoft-query";
 import { microsoftApp } from "@/features/microsoft/utils/microsoft-app";
+import { PrintLabel } from "@/features/editor/components/common/print-label";
 import { FileStateCard } from "./file-state-card";
 import { FolderTable } from "./folder-table";
 import { FolderTableSkeleton } from "./folder-table-skeleton";

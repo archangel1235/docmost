@@ -10,8 +10,15 @@ const authUser = { id: 'admin-1', role: UserRole.ADMIN } as any;
 
 function buildService(opts: { googleOnly?: boolean; publicRow?: Record<string, unknown> } = {}) {
   const trx = {
-    deleteFrom: jest.fn(() => ({
-      where: jest.fn(() => ({ execute: jest.fn() })),
+    deleteFrom: jest.fn((table: string) => ({
+      where: jest.fn(() => ({
+        execute: jest.fn(),
+        returning: (column: string) => ({
+          execute: async () => [
+            { [column]: table === 'groupUsers' ? 'group' : 'space' },
+          ],
+        }),
+      })),
     })),
   };
   const db = {
@@ -53,11 +60,12 @@ function buildService(opts: { googleOnly?: boolean; publicRow?: Record<string, u
   });
   const userSessionRepo = { revokeByUserId: jest.fn() };
   const integrationConnectionRepo = { deleteUserConnections: jest.fn() };
+  const spaceMemberService = { invalidateMemberCounts: jest.fn() };
 
   const service = new WorkspaceService(
     workspaceRepo as any,
     {} as any,
-    {} as any,
+    spaceMemberService as any,
     {} as any,
     {} as any,
     userRepo as any,
@@ -83,7 +91,7 @@ function buildService(opts: { googleOnly?: boolean; publicRow?: Record<string, u
     { refreshSeatUsage: jest.fn() } as any,
   );
 
-  return { service, trx, integrationConnectionRepo, workspaceRepo };
+  return { service, trx, integrationConnectionRepo, workspaceRepo, spaceMemberService };
 }
 
 describe('WorkspaceService workspace controls', () => {
@@ -156,9 +164,14 @@ describe('WorkspaceService user offboarding', () => {
   });
 
   it('deletes personal integration connections on deletion', async () => {
-    const { service, trx, integrationConnectionRepo } = buildService();
+    const { service, trx, integrationConnectionRepo, spaceMemberService } =
+      buildService();
 
     await service.deleteUser(authUser, userId, workspaceId);
+    expect(spaceMemberService.invalidateMemberCounts).toHaveBeenCalledWith(
+      ['space'],
+      ['group'],
+    );
 
     expect(integrationConnectionRepo.deleteUserConnections).toHaveBeenCalledWith(
       userId,

@@ -11,6 +11,8 @@ import {
 } from "@docmost/editor-ext";
 import { ResizableWrapper } from "../common/resizable-wrapper";
 import { getIntegrationIcon } from "@/features/integration/components/integration-icons";
+import { PrintLabel } from "@/features/editor/components/common/print-label";
+import { microsoftApp } from "@/features/microsoft/utils/microsoft-app";
 import { MicrosoftPickerModal } from "@/features/microsoft/picker/microsoft-picker-modal";
 import { consumeMicrosoftPickerRequest, microsoftFullscreenAtom } from "@/features/microsoft/atoms/microsoft-atoms";
 import { M365Item, MicrosoftInsertMode } from "@/features/microsoft/types/microsoft.types";
@@ -162,6 +164,13 @@ export default function MicrosoftFileView(props: NodeViewProps) {
           )}
         </ResizableWrapper>
       </div>
+      {items.map((item) => (
+        <PrintLabel
+          key={`${item.driveId}:${item.itemId}`}
+          label={t("{{app}} file: {{name}}", { app: microsoftApp(item.webUrl), name: item.name || item.webUrl })}
+          href={item.webUrl}
+        />
+      ))}
       {picker}
     </NodeViewWrapper>
   );

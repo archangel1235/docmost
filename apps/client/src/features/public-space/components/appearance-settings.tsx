@@ -1,4 +1,6 @@
+import { SettingsRow } from "@/components/ui/settings-row";
 import {
+  Box,
   ColorInput,
   Group,
   Text,
@@ -83,13 +85,11 @@ export default function AppearanceSettings({
   ]);
 
   return (
-    <div>
-      <Text size="md" mt="md">
-        {t("Appearance")}
-      </Text>
-      <Text size="sm" c="dimmed">
-        {t("Choose the primary color of the public docs site.")}
-      </Text>
+    <Box mt="md">
+      <SettingsRow
+        label={t("Appearance")}
+        description={t("Choose the primary color of the public docs site.")}
+      />
 
       <Tooltip
         label={upgradeLabel}
@@ -160,6 +160,6 @@ export default function AppearanceSettings({
           />
         </Group>
       )}
-    </div>
+    </Box>
   );
 }

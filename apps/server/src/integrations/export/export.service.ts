@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { jsonToNode, templateExtensions } from '../../collaboration/collaboration.util';
 import { generateHTML } from '../../common/helpers/prosemirror/html';
+import { htmlEscape } from '../../common/helpers/html-escaper';
 import { ExportFormat } from './dto/export-dto';
 import { Page } from '@docmost/db/types/entity.types';
 import { InjectKysely } from 'nestjs-kysely';
@@ -91,7 +92,7 @@ export class ExportService {
       return `<!DOCTYPE html>
       <html>
         <head>
-         <title>${getPageTitle(page.title)}</title>
+         <title>${htmlEscape(getPageTitle(page.title))}</title>
         </head>
         <body>${pageHtml}</body>
       </html>`;
@@ -288,6 +289,7 @@ export class ExportService {
     const slugIdToPath: Record<string, string> = {};
     const pageIdToFilePath: Record<string, string> = {};
     const pagesMetadata: Record<string, ExportPageMetadata> = {};
+    const mentionNames = new Map<string, string | null>();
 
     computeLocalPath(tree, format, null, '', slugIdToPath);
 
@@ -318,6 +320,7 @@ export class ExportService {
         prosemirrorJson = await this.applyCurrentUserNames(
           prosemirrorJson,
           page.workspaceId,
+          mentionNames,
         );
 
         const currentPagePath = slugIdToPath[page.slugId];
@@ -454,10 +457,30 @@ export class ExportService {
     return new Map(visible.map((a) => [a.id, a]));
   }
 
-  private applyCurrentUserNames(prosemirrorJson: any, workspaceId: string) {
-    return updateUserMentionLabels(prosemirrorJson, (userIds) =>
-      this.userRepo.findActiveNamesByIds(userIds, workspaceId),
-    );
+  private applyCurrentUserNames(
+    prosemirrorJson: any,
+    workspaceId: string,
+    names?: Map<string, string | null>,
+  ) {
+    return updateUserMentionLabels(prosemirrorJson, async (userIds) => {
+      if (!names)
+        return this.userRepo.findActiveNamesByIds(userIds, workspaceId);
+
+      const key = (id: string) => `${workspaceId}:${id}`;
+      const missing = userIds.filter((id) => !names.has(key(id)));
+      if (missing.length) {
+        const users = await this.userRepo.findActiveNamesByIds(
+          missing,
+          workspaceId,
+        );
+        for (const id of missing) names.set(key(id), null);
+        for (const user of users) names.set(key(user.id), user.name);
+      }
+      return userIds.flatMap((id) => {
+        const name = names.get(key(id));
+        return name == null ? [] : [{ id, name }];
+      });
+    });
   }
 
   async turnPageMentionsToLinks(

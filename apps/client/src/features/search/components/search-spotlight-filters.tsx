@@ -1,21 +1,21 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import cx from "clsx";
+import { OptionCheck } from "@/components/ui/option-check";
 import {
   Button,
   Menu,
   Text,
-  Group,
   ScrollArea,
   Switch,
   Tooltip,
   getDefaultZIndex,
+  useMantineTheme,
 } from "@mantine/core";
 import {
   IconChevronDown,
   IconBuilding,
   IconPlus,
   IconFileDescription,
-  IconCheck,
   IconUser,
   IconTag,
   IconLetterCase,
@@ -55,6 +55,7 @@ export function SearchSpotlightFilters({
   isAiMode = false,
 }: SearchSpotlightFiltersProps) {
   const { t } = useTranslation();
+  const theme = useMantineTheme();
   const hasAttachmentIndexing = useHasFeature(Feature.ATTACHMENT_INDEXING);
   const hasPageVerification = useHasFeature(Feature.PAGE_VERIFICATION);
   const upgradeLabel = useUpgradeLabel();
@@ -202,7 +203,6 @@ export function SearchSpotlightFilters({
             onChange={(event) => onAskClick()}
             label={t("AI Answers")}
             size="sm"
-            color="blue"
             labelPosition="left"
             styles={{
               root: {
@@ -279,19 +279,19 @@ export function SearchSpotlightFilters({
               disabled={
                 option.disabled || (isAiMode && option.value === "attachment")
               }
+              rightSection={contentType === option.value ? <OptionCheck /> : null}
             >
-              <Group flex="1" gap="xs">
-                <div>
-                  <Text size="sm">{option.label}</Text>
-                  {option.disabled && <UpgradeBadge mt={4} />}
-                  {!option.disabled && isAiMode && option.value === "attachment" && (
-                    <Text size="xs" mt={4}>
-                      {t("AI Answers not available for attachments")}
-                    </Text>
-                  )}
-                </div>
-                {contentType === option.value && <IconCheck size={20} aria-hidden />}
-              </Group>
+              <div>
+                <Text size="sm" fw={contentType === option.value ? 500 : undefined}>
+                  {option.label}
+                </Text>
+                {option.disabled && <UpgradeBadge mt={4} />}
+                {!option.disabled && isAiMode && option.value === "attachment" && (
+                  <Text size="xs" mt={4}>
+                    {t("AI Answers not available for attachments")}
+                  </Text>
+                )}
+              </div>
             </Menu.Item>
           ))}
         </Menu.Dropdown>
@@ -300,7 +300,7 @@ export function SearchSpotlightFilters({
       {!isAiMode && (
         <Button
           variant={titleOnly ? "light" : "subtle"}
-          color={titleOnly ? "blue" : "gray"}
+          color={titleOnly ? theme.primaryColor : "gray"}
           size="sm"
           radius="xl"
           leftSection={<IconLetterCase size={16} />}
@@ -386,7 +386,6 @@ export function SearchSpotlightFilters({
       {!isAiMode && verifiedOnlyActive && (
         <Button
           variant="light"
-          color="blue"
           size="sm"
           radius="xl"
           leftSection={<IconRosetteDiscountCheck size={16} />}
@@ -406,7 +405,6 @@ export function SearchSpotlightFilters({
       {!isAiMode && includeArchived && (
         <Button
           variant="light"
-          color="blue"
           size="sm"
           radius="xl"
           leftSection={<IconArchive size={16} />}
