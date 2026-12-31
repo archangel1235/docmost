@@ -54,12 +54,16 @@ function headers(response: FastifyReply) {
   response.header('X-Content-Type-Options', 'nosniff');
 }
 
-function security(response: FastifyReply) {
+function security(response: FastifyReply, consentRedirect?: string) {
   headers(response);
+  // no-referrer makes browsers send Origin: null on the consent form POST.
+  if (consentRedirect) response.header('Referrer-Policy', 'strict-origin');
+  // Chromium also checks form-action on the redirect to the registered client.
+  const callback = consentRedirect ? ` ${new URL(consentRedirect).origin}` : '';
   response.header('X-Frame-Options', 'DENY');
   response.header(
     'Content-Security-Policy',
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${callback}; base-uri 'none'; frame-ancestors 'none'`,
   );
 }
 
@@ -182,7 +186,6 @@ export class CommunityMcpOAuthController {
     @Query() query: Record<string, unknown>,
     @Res() response: FastifyReply,
   ) {
-    security(response);
     this.oauth.assertOrigin(request.headers.origin);
     const flow = await this.oauth.flow(query.flow);
     if (this.workspace(request) !== flow.workspaceId)
@@ -199,6 +202,7 @@ export class CommunityMcpOAuthController {
       request.cookies?.authToken,
       flow.workspaceId,
     );
+    security(response, session ? flow.redirect : undefined);
     if (!session) {
       const target = `/oauth/consent?flow=${flow.id}`;
       return response.redirect(

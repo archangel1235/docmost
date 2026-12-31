@@ -206,13 +206,14 @@ describe('Community MCP OAuth', () => {
     cookie: string,
     csrf: string,
     write?: boolean,
+    formOrigin = origin,
   ) {
     return app.inject({
       method: 'POST',
       url: '/oauth/consent',
       headers: {
         cookie: `${cookie}; authToken=real-session`,
-        origin,
+        origin: formOrigin,
         'content-type': 'application/x-www-form-urlencoded',
       },
       payload: new URLSearchParams({
@@ -522,13 +523,24 @@ describe('Community MCP OAuth', () => {
       headers: { cookie: `${cookie}; authToken=real-session` },
     });
     expect(page.headers['x-frame-options']).toBe('DENY');
+    expect(page.headers['referrer-policy']).toBe('strict-origin');
+    expect(page.headers['content-security-policy']).toContain(
+      `form-action 'self' ${new URL(redirect).origin};`,
+    );
     expect(page.headers['content-security-policy']).toContain(
       "frame-ancestors 'none'",
     );
     expect(page.body).toContain('&lt;script&gt;unsafe&lt;/script&gt;');
     expect(page.body).toContain('name="write"');
+    for (const rejectedOrigin of ['null', 'https://other.example']) {
+      const rejected = await approve(id, cookie, csrf, false, rejectedOrigin);
+      expect(rejected.statusCode).toBe(403);
+    }
     expect((await approve(id, cookie, 'wrong')).statusCode).toBe(400);
-    expect((await approve(id, cookie, csrf)).statusCode).toBe(302);
+    const approved = await approve(id, cookie, csrf);
+    expect(approved.statusCode).toBe(302);
+    expect(approved.headers['referrer-policy']).toBe('no-referrer');
+    expect(approved.headers.location).toMatch(`${redirect}?`);
     const record = [...store.values()].find(
       (entry) => JSON.parse(entry.value).scopes,
     )?.value;
